@@ -31,12 +31,12 @@ the offset); the band-state sleep onset lags WHOOP's by 14.1 min (SD 1.5).
 | Model | Nights within tolerance |
 |---|---|
 | Debt | 1/2 or 9/14 of the shortfall, within 1 ms, on every night; which factor applies stays open (both occur after high- and low-REM nights) |
-| Baseline | the previous night's value minus 283 or 284 per UTC day: within 1 ms on every night. The fitted line drifts to 7–9 ms on the latest nights |
-| SN-PE | 11 of 11 within 60 s |
-| SP-C2 | 8 of 9 within 2 points; the miss (+6.8) is a night with consistency 67 |
+| Baseline | the previous night's value minus 283 or 284 per UTC day: within 1 ms on every night. The line refit on 25 Nov is 3.3 to 6.8 ms off on the 5 nights since: every step there was 283, so it drifts about 0.9 ms per day |
+| SN-PE | 14 of 16 within 60 s; both misses ran high above every strain it was fitted on (up to 13.1): +255 s at 16.2, +156 s at 15.6 |
+| SP-C2 | 13 of 14 within 2 points; the miss (+6.8) is a night with consistency 67 |
 | REC-PS (no RHR term) | 0 of 4 within 3; retired 17 Nov |
 | REC-RHR (multiplicative, with RHR) | 4 of 7 within 3; the three misses all ran high (+3.7, +7.0, +14.3) as HRV rose; retired 25 Nov |
-| REC-L | frozen 25 Nov; scored from the night of 25→26 Nov |
+| REC-L | 1 of 5 within 3 (+15.4, −3.1, +1.7, +4.3, +11.9); four of five ran high |
 
 ## Head-to-head with NOOP
 
