@@ -53,7 +53,7 @@ NOOP descriptions are read from its source at `2a1de760`. Each row links to the 
 
 | | NOOP today | This repository | Mean off WHOOP, NOOP → ours |
 |---|---|---|---|
-| **Recovery** | Charge: logistic (k = 1.6) over weighted z-scores: HRV 0.55, resting HR 0.20, sleep 0.15, respiration 0.05, skin temperature 0.05 | A logistic over HRV against a shrunken own baseline, sleep against its own mean, and resting HR ([`recovery_lead`](re/score_formulas.py)) | 11.7 → **4.3** points |
+| **Recovery** | Charge: logistic (k = 1.6) over weighted z-scores: HRV 0.55, resting HR 0.20, sleep 0.15, respiration 0.05, skin temperature 0.05 | A logistic over HRV against a shrunken own baseline, sleep against its own mean, and resting HR ([`recovery_lead`](re/score_formulas.py)) | 11.7 → **4.3** points (leave-one-out); on the first 5 nights after the freeze 1 of 5 within 3, mean 7.3 |
 | **Sleep performance** | Rest: 0.50 duration against need + 0.20 efficiency + 0.20 deep and REM share + 0.10 consistency | A power of asleep/need plus consistency ([`sleep_performance`](re/score_formulas.py)) | 10.5 → **1.8** points |
 | **Sleep need** | 8 h (raised for long sleepers) plus 55 % of unmet need carried forward | Baseline + debt + recent-strain need − nap; debt is 1/2 or 9/14 of the last scored shortfall, capped at 7,668,000 ms ([`debt_ms`, `strain_need_ms`](re/score_formulas.py)) | 14.1 → **8.9** min |
 | **Day strain** | Edwards TRIMP on 50–90 % HRR zones, then 100 · ln(TRIMP + 1) / ln 7201 | A power of exponentially weighted minutes above 94 bpm ([`day_strain`](re/score_formulas.py)) | 2.46 → **0.73**; 2.30 → **0.13** without skiing or weightlifting |
