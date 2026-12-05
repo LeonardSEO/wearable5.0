@@ -1,7 +1,7 @@
 """Approximate WHOOP score formulas that meet the practical tolerances out-of-sample (SCORE_MODELS.md, round 6).
 
-Sleep performance within 2 points, day strain within 0.3 on cardio-only days, sleep-need parts within 60 s. Recovery is a
-lead only. Self-test: python3 re/score_formulas.py <math_round6 folder> (local data, never in git).
+Sleep performance within 2 points on most nights, sleep-need parts within 60 s up to strain 13.1. Day strain is 0.47 off on cardio-only
+days (5 of 21 within 0.3) and recovery fails on unseen nights (1 of 9 within 3): both are leads only. Self-test: python3 re/score_formulas.py <math_round6 folder> (local data, never in git).
 """
 import csv
 import datetime as dt

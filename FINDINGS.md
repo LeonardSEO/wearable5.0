@@ -7,7 +7,7 @@ owners published), **apk** (static analysis of the official Android app 5.473.0 
 **noop / goose / johga** (community sources), **constructed** (arithmetic only).
 
 The corpus is 31,489 CRC-valid 5/MG frames from public repositories, issue attachments and two HCI captures.
-The own-strap data is 1,066,054 unique frames from one WHOOP 5.0. Raw data is not redistributed here; the tools
+The own-strap data is 3,977,396 unique frames from one WHOOP 5.0. Raw data is not redistributed here; the tools
 in `re/` rebuild the corpus locally (see `re/README.md`). WHOOP 4.0 material was excluded file by file. Section
 numbers are stable because outside links use them; there is no §7.
 
@@ -27,29 +27,29 @@ exist but the bar fixed in advance (`CRITERIA` in `re/validate_own_strap.py`, 5 
 | GET_DATA_RANGE: dual response, page cursors, newest clock | Proven | 589 real replies, §3 | corpus + apk |
 | History START / END / COMPLETE and the 8-byte END token | Proven | §17 | corpus + own strap |
 | Live HR + R-R (packet 40) | Proven | §8 | noop + corpus |
-| **R-R unit is milliseconds, not 1/1024 s** | Proven | 3 independent measures, 0.996 over 166,882 records on the owner's strap, §8, §18 | corpus + own strap |
-| R18 biometric summary: HR, R-R, gravity, steps, skin temp, band state | Proven | 0 undecodable in 547,041 own-strap records, §12, §18 | corpus + own strap |
+| **R-R unit is milliseconds, not 1/1024 s** | Proven | 3 independent measures, 0.996 over 745,630 records on the owner's strap, §8, §18 | corpus + own strap |
+| R18 biometric summary: HR, R-R, gravity, steps, skin temp, band state | Proven | 0 undecodable in 3,977,396 own-strap frames (3,095,060 R18), §12, §18 | corpus + own strap |
 | R21 accelerometer scale, 4096 LSB/g | Proven | 1.003 g over 71,019 still seconds, §18 | own strap |
-| **Re-reading trimmed history** | Proven on one strap | 4 spans complete, restored trim holds, app syncs on from a moved trim, §17 | own strap |
+| **Re-reading trimmed history** | Proven on one strap | 4 spans and a 9-day span complete on firmware 50.43.2.0, a 20-day span (1,778,209 records) on 50.44.1.0, where serving needs a second transfer; restored trim holds, app syncs on from a moved trim, §17 | own strap |
 | **Recovery, strain and sleep scores are computed on WHOOP's servers** | Proven | no formula in the app, §3 | apk |
 | Official app sync cadence and feature-flag values | Proven | §10 | corpus |
 | R20 channels that carry the pulse | Proven | shuffled-record control fails, §4 | corpus |
 | R16/R17 MG ECG record structure | Proven | 81 real records, §9 | corpus + noop |
 | Event header, BATTERY_LEVEL payload, console text | Proven | §9 | corpus |
-| **R18 byte 82 is the strap's own SpO₂ reading** | Proven | fixed 30 s / 1,200 s windows on 3 straps, firmware console text, §13; of all R18 bytes it tracks WHOOP's value best on 12 nights, §18 | corpus + own strap + noop |
-| SpO₂ accuracy against WHOOP | Proven | 0.53 %, r = 0.80 on 12 nights; byte 82 tracks WHOOP better than any other R18 byte, §18 | own strap + official API |
-| Respiratory rate from R-R | Proven | 0.16 per min, r = 0.77, 12 nights, §18 | own strap |
-| HRV (RMSSD) | Proven | 1.60 ms, r = 0.89, 12 nights, §18 | own strap |
-| Skin temperature | Proven | 0.08 °C, r = 0.93, 11 nights, §18 | own strap |
-| Sleep onset | Proven | 13.9 min median, 12 nights; the lag is a near-constant 14.1 min (SD 1.5), §18 | own strap |
-| R26 heart rate, on accepted bursts | Proven asleep | 1.48 bpm on 391 of 1,145 bursts, 6.24 for a shuffled control, §16, §18 | own strap |
+| **R18 byte 82 is the strap's own SpO₂ reading** | Proven | fixed 30 s / 1,200 s windows on 3 straps, firmware console text, §13; of all R18 bytes it tracks WHOOP's value best on 31 nights, §18 | corpus + own strap + noop |
+| SpO₂ accuracy against WHOOP | Proven | 0.72 %, r = 0.81 on 31 nights; byte 82 tracks WHOOP better than any other R18 byte, §18 | own strap + official API |
+| Respiratory rate from R-R | Proven | 0.17 per min, r = 0.86, 31 nights, §18 | own strap |
+| HRV (RMSSD) | Proven | 1.69 ms, r = 0.91, 31 nights, §18 | own strap |
+| Skin temperature | Proven | 0.10 °C, r = 0.89, 29 nights, §18 | own strap |
+| Sleep onset | Proven | 14.2 min median, 31 nights; on 29 of them the lag is a near-constant 14.1 min (SD 1.8), on 2 it is 38 and 51 min, §18 | own strap |
+| R26 heart rate, on accepted bursts | Proven asleep | 1.85 bpm on 862 of 2,585 bursts, 6.84 for a shuffled control, §16, §18 | own strap |
 | R26 heart rate awake and moving | Failed | motion noise, §16 | own strap |
 | R20 heart rate outside one resting session | Failed | 12–28 bpm off, §14 | corpus |
-| **Wake time** | Proven | 9.6 min median, 12 nights, bar is 15. The two large misses (50 and 57 min) are on the older firmware, §18 | own strap |
-| **Resting heart rate** | Failed | 4.6 bpm too low, r = 0.76, 12 nights, bar is 3. Nearly all of it is a constant offset: 1.2 bpm after the shift (lead), §18 | own strap |
-| **WHOOP's heart-rate zones: 40/60/70/80/90 % of heart rate reserve** | Measured | 99.2 % of seconds on the 2 workouts the rule was chosen on; 96.2–99.3 % on 3 later workouts, so the frozen 99 % bar holds on 1 of 3. NOOP's zones misplace 54 % of the same time, §18 | own strap + official API |
-| **Sleep need, sleep debt and nap credit rules** | Measured | shortfall, cap and nap credit exact on 16 of 16 nights; debt is 1/2 or 9/14 of the shortfall and which one applies is open, §18 | official API |
-| **WHOOP's recovery, strain and sleep performance formulas** | Measured | out-of-sample: recovery 4.3 (1 of 5 within 3 on the first unseen nights, mean 7.3) and sleep performance 1.8 points from WHOOP, day strain 0.73, on 11–22 nights; NOOP 11.7, 10.5 and 2.46 on the same nights, §18 | own strap + official API |
+| **Wake time** | Proven | 9.8 min median, 31 nights, bar is 15. 4 nights miss by more than 30 min (31 to 57): two before firmware 50.43.2.0, two after, §18 | own strap |
+| **Resting heart rate** | Failed | 4.7 bpm too low, r = 0.82, 31 nights, bar is 3. Nearly all of it is a constant offset (SD 1.4): 1.1 bpm after the shift (lead), §18 | own strap |
+| **WHOOP's heart-rate zones: 40/60/70/80/90 % of heart rate reserve** | Failed | 99.3 % of seconds on the 2 workouts the rule was chosen on. On 21 later workouts the frozen 99 % bar holds on 4; 3.6 % of time in another zone on average, worst 13.3 %. NOOP's zones misplace 62.1 % of the same time, §18 | own strap + official API |
+| **Sleep need, sleep debt and nap credit rules** | Measured | shortfall, cap and nap credit exact on 31 of 31 nights; debt is 1/2 or 9/14 of the shortfall and which one applies is open, §18 | official API |
+| **WHOOP's recovery, strain and sleep performance formulas** | Measured | out-of-sample on 27–31 nights: recovery 7.4 points (5 of 27 within 3; NOOP 9.4 with 7 within 3), sleep performance 1.8 (NOOP 10.6), day strain 0.74 (NOOP 2.37). Frozen REC-L on unseen nights: 1 of 9 within 3, §18 | own strap + official API |
 | Sleep stages | Open | not attempted; the export holds per-stage minutes | |
 | R21 gyro scale, R22 v9 channels, R26 sample units | Open | README D9, H5 | |
 
@@ -364,7 +364,7 @@ one firmware, and which one is not known. **The first night recorded after 5 Nov
 
 ## 17. Re-reading trimmed history: an older acknowledgement during a burst moves trim back (own strap)
 
-Firmware 50.43.2.0, one strap, `re/probe_read_pointer.py`; the official app never sends this command in our captures.
+Firmware 50.43.2.0, and 50.44.1.0 from 3 December; one strap, `re/probe_read_pointer.py`; the official app never sends this command in our captures.
 
 - `SET_READ_POINTER` (33) with a **u32 little-endian page** answers result 1. In the `GET_DATA_RANGE` body, the word at
   frame offset 18 becomes that page (a larger value is masked to the ring size, 0x1FFFF), and the word at offset 62
@@ -386,6 +386,13 @@ So trimmed history can be re-read while the ring still holds it: about 3 weeks a
 about 3600 pages an hour. A night can go to
 the official app and still be read raw afterwards. `FORCE_TRIM` (25) was not needed and was not tried. Tried on one
 strap. Steps and setup: `re/REREAD_HISTORY.md`.
+
+**Longer spans.** On 50.43.2.0 a 9-day span (5 to 14 November) re-read in one run, 739,647 records, trim restored. On
+**50.44.1.0** one step differs: the older acknowledgement still moves trim (to page 54960, wrap 7, 21 days back), but the strap
+answers that transfer with no records. A new transfer, started without a new seek (`fetch --resume`), serves from the moved trim.
+That run read 20 days (14 November to 4 December), 1,778,209 records in 31,833 chunks at about 133x realtime, and a final
+acknowledgement restored trim to 46029, wrap 8, where it started. A client that targets both firmware versions should open a
+second transfer when the first one after the trim move returns nothing.
 
 **A restored trim holds.** After the restore to page 2654 at about 13:07, a range query at 14:12 still read trim 2654,
 with write at 3064.
@@ -420,81 +427,84 @@ nights came to the official app first and were read raw afterwards (§17).
 - **Sleep need** is baseline + debt + recent-strain need + nap credit.
 - **Export minutes are cut off, not rounded,** for need, asleep and time in bed.
 - **Sleep debt** is a share of the shortfall of the last scored main sleep, capped at 7668000 ms; it replaces earlier debt. The share is
-  1/2 or 9/14 (16 of 16 nights hold with one of the two). Which one applies is open: REM, stage shares, awake time, efficiency,
+  1/2 or 9/14 (31 of 31 nights hold with one of the two). Which one applies is open: REM, stage shares, awake time, efficiency,
   consistency, strain and the earlier debt do not separate them. A day without a sleep record adds nothing.
 - **Nap credit** is exactly the nap's asleep time.
 - **Recovery and Sleep performance are whole numbers in the API too;** strain has decimals.
 - **WHOOP marks the first 3 recoveries as calibrating.** Scores fitted on them do not carry over to later nights.
-- **WHOOP's workout zones are heart-rate reserve,** with edges at 40, 60, 70, 80 and 90 %, WHOOP's reported maximum HR and a resting HR of 58.
-  From raw R18 heart rate, with no time shift, the rule reproduces one workout in all 6 zones to the second; frozen there, it puts 96.2 to
-  99.3 % of seconds in WHOOP's zone on 3 later workouts. This also shows R18 heart rate and its clock line up with what WHOOP scored
+- **WHOOP's workout zones are close to heart-rate reserve,** with edges at 40, 60, 70, 80 and 90 %, WHOOP's reported maximum HR and a resting HR of 58.
+  From raw R18 heart rate, with no time shift, the rule reproduces one workout in all 6 zones to the second; frozen there, it puts 86.7 to
+  100 % of seconds in WHOOP's zone on 21 later workouts (median 97.0 %), so the frozen bar of 99 % per workout holds on only 4 of 21:
+  the edges or the resting HR are not exact. This also shows R18 heart rate and its clock line up with what WHOOP scored
   (`re/hrr_zones.py`).
 - **Sleep stress is in the app only,** as hours of low, medium and high stress that add up to about time in bed. No formula here uses it.
 
 ### Other results on the same data
 
 - **The R26 filter of §16 held on data it had not seen:** on bursts after 1 November it accepted 82 of 98, MAE 0.92 bpm. Over all
-  bursts: 391 of 1,145 accepted, 1.48 bpm, against 6.24 for a shuffled control. These nights are mostly asleep.
-- **The R-R unit** (0.996 over 348,874 records) and **the R21 scale** (1.003 g over 71,019 still seconds) pass, and all 1,967,128 frames decode.
+  bursts through 4 December: 862 of 2,585 accepted, 1.85 bpm, against 6.84 for a shuffled control. These nights are mostly asleep.
+- **The R-R unit** (0.996 over 745,630 records) and **the R21 scale** (1.003 g over 71,019 still seconds) pass, and all 3,977,396 frames decode.
 - **A formula search** (`re/score_search.py`, verdicts fixed before any data) on a public 336-day Day Strain history from a NOOP issue
   attachment found a MODEL: 1.51 off on the newest 98 days, against 3.75 for guessing the mean and 3.49 for the best shuffled run. It uses
   daily heart-rate summaries only; the per-second zone model below does better.
-- **Two leads on our own side,** to confirm on nights after these: the band-state onset lags WHOOP's by a near-constant 14.1 min (SD 1.5),
-  and our resting HR reads 4.6 bpm below WHOOP's (SD 1.5; 1.2 bpm error after the shift).
+- **Two leads on our own side:** on 29 of 31 nights the band-state onset lags WHOOP's by a near-constant 14.1 min (SD 1.8; the other
+  two by 38 and 51 min), and our resting HR reads 4.7 bpm below WHOOP's on 31 nights (SD 1.4; 1.1 bpm error after the shift).
 
-### Twelve paired nights
+### Thirty-one paired nights
 
-The official API holds WHOOP's per-night values for every night, so the WHOOP side no longer stops where the export does. On the 5
-nights both hold, the API equals the export to rounding (SpO₂ 0.003 %, respiration 0.05, HRV 0.76 ms, skin 0.005 °C, onset and wake
-exact). Two rules were fixed before the run: our sleep segments less than 2 h apart are one night, with metrics from the segments only;
+The official API holds WHOOP's per-night values for every night, so the WHOOP side no longer stops where the export does. On the 30
+nights both hold, the API equals the export to rounding (SpO₂ 0.005 %, respiration 0.05, HRV 1.0 ms, skin 0.005 °C, onset and wake
+exact). The strap side is three re-reads (to 5, 14 November and 4 December); the last of the 31 nights is the first on firmware 50.44.1.0. Two rules were fixed before the run: our sleep segments less than 2 h apart are one night, with metrics from the segments only;
 WHOOP's naps are left out. `python re/validate_own_strap.py <strap data> --api=<API snapshot>`, thresholds unchanged.
 
 | Metric | Mean difference from WHOOP | r | Against the fixed criterion |
 |---|---:|---:|---|
-| SpO₂ (byte 82 window medians) | 0.53 % (bias −0.31) | 0.80 | meets, trend check included (WHOOP's spread 4.0 %) |
+| SpO₂ (byte 82 window medians) | 0.72 % (bias −0.40) | 0.81 | meets, trend check included (WHOOP's spread 6.2 %) |
 | Byte scan: which R18 byte tracks WHOOP's SpO₂ | byte 82 first, r = 0.94 | | meets |
-| Respiratory rate from R-R | 0.16 per min | 0.77 | meets |
-| HRV (median 5-minute RMSSD) | 1.60 ms | 0.89 | meets |
-| Skin temperature (11 nights) | 0.08 °C | 0.93 | meets |
-| Sleep onset | median 13.9 min | | meets |
-| Wake time | median 9.6 min | | meets |
-| Resting heart rate | 4.58 bpm too low | 0.76 | **misses** ≤ 3 bpm |
+| Respiratory rate from R-R | 0.17 per min | 0.86 | meets |
+| HRV (median 5-minute RMSSD) | 1.69 ms | 0.91 | meets |
+| Skin temperature (29 nights) | 0.10 °C | 0.89 | meets |
+| Sleep onset | median 14.2 min | | meets |
+| Wake time | median 9.8 min | | meets |
+| Resting heart rate | 4.71 bpm too low | 0.82 | **misses** ≤ 3 bpm |
 
 - **The 5-night failures were small samples.** On 5 nights WHOOP's SpO₂ hardly varied (spread 1.35 %), so the trend check could not
-  pass; byte 42 ranked first there by chance. A test registered before this run required byte 42 to rank first on the 9 nights after
-  the export: byte 82 ranked first, so byte 42 is ruled out.
-- **Wake time** passes because split nights now count as one. The two misses of 50 and 57 min both fall on the 3 nights before
-  firmware 50.43.2; on the 9 nights after it the median is 7.8 min and the largest 20 min.
-- **Resting HR** fails on the bar but is a steady offset: on firmware 50.43.2 it reads 4.9 bpm low with an SD of 1.2.
+  pass; byte 42 ranked first there by chance. A test registered before this run required byte 42 to rank first on the nights after
+  the export: byte 82 ranked first (now on 28 such nights, r = 0.94), so byte 42 is ruled out.
+- **Wake time** passes because split nights now count as one. Four nights miss by more than 30 min: 50 and 57 min on the 3 nights
+  before firmware 50.43.2, and two more after it; on the 28 nights after it the median is 8.9 min and the largest 41 min.
+- **Resting HR** fails on the bar but is a steady offset: on firmware 50.43.2 and later (28 nights) it reads 4.8 bpm low with an SD of 1.3.
 
 ### Score formulas and NOOP on the same nights
 
 The rules and constants are in [re/SCORE_MODELS.md](re/SCORE_MODELS.md) ("Formulas in use") and `re/score_formulas.py`. Every count here is
-out-of-sample: leave-one-out with the constants refitted per fold, or a rule frozen before the data. The exception is sleep need: its baseline and recent-strain constants were fitted on these nights, but they account for at most seconds of its error (baseline within 3 ms, strain need within 17 s up to the strain of 13.1 it was fitted on; above that, frozen, it read 156 and 255 s high on 2 unseen days); its minutes come from the debt chain. One wearer, 18 to 22 nights, so these
-are Measured, short of the 27-night bar for a score model.
+out-of-sample: leave-one-out with the constants refitted per fold, or a rule frozen before the data. The exception is sleep need: its baseline and recent-strain constants were fitted on these nights, but they account for at most seconds of its error (baseline line within 13 ms on 30 nights, strain need 28 of 30 within 60 s; the two misses, 156 and 255 s high, are the only days above the strain of 13.1 it was fitted on); its minutes come from the debt chain. One wearer, 27 to 31 nights. That reaches the night count of the 27-night bar, but the scores below do not meet the tolerances on enough nights to call any formula settled, and frozen recovery fails on unseen nights, so these
+are Measured.
 
-- **Sleep performance** (SP-C2, a power of asleep/need plus consistency): leave-one-out 17 of 22 nights within 2 points, mean 1.54.
-  13 of 14 nights scored after the formula was frozen landed within 2.
-- **Recovery** (REC-L: a logistic over HRV against a shrunken own baseline, sleep against its own mean, and resting HR): 10 of 18
-  nights within 3, mean 4.25, without any stress input; with all six constants refitted per fold, mean 4.96. Two earlier forms ran
+- **Sleep performance** (SP-C2, a power of asleep/need plus consistency): leave-one-out on WHOOP's need 25 of 31 nights within 2
+  points, mean 1.60. Frozen, on nights scored after the freeze: 14 of 17 within 2; all three misses ran high.
+- **Recovery** (REC-L: a logistic over HRV against a shrunken own baseline, sleep against its own mean, and resting HR): leave-one-out
+  5 of 27 nights within 3, mean 7.36, without any stress input; with all six constants refitted per fold, 6 of 27, mean 7.36. On the
+  first 18 nights it was 10 of 18, mean 4.25: the later nights are where it fails. Two earlier forms ran
   high on unseen nights: without resting HR by 16 to 21 points, and with it, but multiplicative, by up to 14 as HRV rose. The
-  logistic flattens the top; it was chosen after those misses and is frozen from 25 Nov. After the freeze, on the first 5 nights it had not seen: 1 of 5 within 3, mean 7.3, four of five high (worst +15.4), so
-  REC-L does not yet hold up on new nights: a term is still missing.
-- **Day strain** (DS-E, a power of exponentially weighted minutes above 94 bpm): nested leave-one-out 8 of 9 cycles without skiing or
-  weightlifting within 0.3, mean 0.13; on all 11 cycles mean 0.73. Muscular days read low.
-- **Sleep need**, chained from its own previous value: 8.9 min mean from WHOOP's total on 19 nights.
+  logistic flattens the top; it was chosen after those misses and is frozen from 25 Nov. After the freeze, on 9 nights it had not seen: 1 of 9 within 3, eight of nine high, the last five by 9 to 22 points, so
+  REC-L does not hold up on new nights: a term is still missing.
+- **Day strain** (DS-E, a power of exponentially weighted minutes above 94 bpm): nested leave-one-out 5 of 21 cycles without skiing or
+  weightlifting within 0.3, mean 0.47 (on the first 9 such cycles it was 8 of 9, mean 0.13); on all 30 cycles 7 within 0.3, mean
+  0.74, worst 1.77, on a muscular day.
+- **Sleep need**, chained from its own previous value: 9.3 min mean from WHOOP's total on 28 nights, 18 within 15 min.
 
 `re/noop_compare.py` runs NOOP's own scorers (`main` at `2a1de760`) on the same nights. NOOP gets what its app uses, plus WHOOP's
 consistency and maximum HR where it needs them. Each side uses its own sleep-need model.
 
 | Score | NOOP, mean from WHOOP | This repository |
 |---|---:|---:|
-| Recovery, 18 nights | 11.7 (Charge with its own Rest); 14.3 with WHOOP's sleep performance | 4.3 |
-| Sleep performance, 19 nights | 10.5 (Rest) | 1.8 |
-| Sleep need, 19 nights | 14.1 min | 8.9 min |
-| Day strain, 11 cycles | 2.46 (Effort × 21/100) | 0.73 |
-| Day strain, 9 cycles without skiing or weightlifting | 2.30 | 0.13 |
-| Workout zones, 3 workouts after the rule was frozen | 54 % of the time in another zone | 2.5 % |
+| Recovery, 27 nights | 9.4 (Charge with its own Rest; 7 within 3); 10.9 with WHOOP's sleep performance | 7.4 (5 within 3) |
+| Sleep performance, 28 nights | 10.6 (Rest) | 1.8 |
+| Sleep need, 28 nights | 15.6 min | 9.3 min |
+| Day strain, 30 cycles | 2.37 (Effort × 21/100) | 0.74 |
+| Day strain, 21 cycles without skiing or weightlifting | 2.13 | 0.47 |
+| Workout zones, 21 workouts after the rule was frozen | 62.1 % of the time in another zone | 3.6 % |
 
 <a id="19-command-request-bodies-from-the-official-app-apk-new"></a>
 

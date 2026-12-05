@@ -5,8 +5,10 @@ the official app (WHOOP's scores and export) or a raw client (the frames). This 
 because the strap keeps trimmed pages on flash until the ring overwrites them: about 3 weeks at the normal rate of 245 pages an
 hour, and far less after raw capture, which writes about 3600 pages an hour.
 
-**Status:** works on one strap, firmware 50.43.2.0: four spans of 6 to 8 hours, all complete, with trim restored
-afterwards. The official app synced on normally after a later run that left trim moved (FINDINGS §17). Other firmware is untested.
+**Status:** works on one strap. Firmware 50.43.2.0: four spans of 6 to 8 hours and one of 9 days, all complete, with trim restored
+afterwards. The official app synced on normally after a later run that left trim moved (FINDINGS §17). Firmware 50.44.1.0: 20 days,
+1,778,209 records, trim restored, but the first transfer after the trim move returns no records; re-launch with `fetch --resume`,
+which opens a new transfer from the moved trim. Other firmware is untested.
 
 **This moves the strap's history bookkeeping. It is not used by the official app. Use it only on a strap you own, and
 accept that an untested firmware may behave differently.** Never send `FORCE_TRIM` (25) for this: it is not needed.

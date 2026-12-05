@@ -20,7 +20,8 @@
 
 1. **A reverse-engineered scoring model.** WHOOP computes Recovery, Sleep performance, sleep need and Day Strain on its servers,
    so there is no formula in the app to read. This repository rebuilt them from WHOOP's own input/output pairs. On the same nights,
-   cycles and workouts, it lands closer to WHOOP than NOOP's own scorers on every score. One command reproduces the comparison.
+   cycles and workouts, it lands closer to WHOOP than NOOP's own scorers on the mean of every score; on recovery NOOP still has more
+   nights within 3 points. One command reproduces the comparison.
 2. **An open, tested protocol library.** One canonical, versioned description of the 5/MG wire protocol, with matching decoders in
    Python, Swift and Kotlin that are tested against each other and against frames from real straps. It is the 5/MG counterpart of
    [johnmiddleton12/wearable](https://github.com/johnmiddleton12/wearable) (WHOOP 4.0).
@@ -36,10 +37,10 @@
 ## At a glance
 
 <p align="center">
-  <img src="docs/headtohead.svg" width="820" alt="How far each score lands from WHOOP, which is the zero line, as a percentage of each score's scale. Recovery: this repository 4.3 %, NOOP 11.7 %. Sleep performance: 1.8 % against 10.5 %. Day strain: 3.5 % against 11.7 %. Sleep need: 1.5 % against 2.4 %. Workout zones: 2.5 % against 53.9 %.">
+  <img src="docs/headtohead.svg" width="820" alt="How far each score lands from WHOOP, which is the zero line, as a percentage of each score's scale. Recovery: this repository 7.4 %, NOOP 9.4 %. Sleep performance: 1.8 % against 10.6 %. Day strain: 3.5 % against 11.3 %. Sleep need: 1.6 % against 2.7 %. Workout zones: 3.6 % against 62.1 %.">
 </p>
 
-Scope, stated plainly: one WHOOP 5.0 wearer; 18 to 22 nights, 11 cycles and 5 workouts (strain and zones stop where the strap data does, 14 Nov) with WHOOP's scores from the official
+Scope, stated plainly: one WHOOP 5.0 wearer; 27 to 31 nights, 30 cycles and 23 workouts (strap data re-read through 4 December) with WHOOP's scores from the official
 developer API; NOOP `main` at `2a1de760`. NOOP's code runs unchanged. Every number of ours is out-of-sample: leave-one-out with
 the constants refitted per fold, or a rule frozen before the data. The one exception is sleep need, whose baseline and
 recent-strain constants were fitted on these nights; they account for seconds of its error at most. Full method and every
@@ -53,11 +54,11 @@ NOOP descriptions are read from its source at `2a1de760`. Each row links to the 
 
 | | NOOP today | This repository | Mean off WHOOP, NOOP → ours |
 |---|---|---|---|
-| **Recovery** | Charge: logistic (k = 1.6) over weighted z-scores: HRV 0.55, resting HR 0.20, sleep 0.15, respiration 0.05, skin temperature 0.05 | A logistic over HRV against a shrunken own baseline, sleep against its own mean, and resting HR ([`recovery_lead`](re/score_formulas.py)) | 11.7 → **4.3** points (leave-one-out); on the first 5 nights after the freeze 1 of 5 within 3, mean 7.3 |
-| **Sleep performance** | Rest: 0.50 duration against need + 0.20 efficiency + 0.20 deep and REM share + 0.10 consistency | A power of asleep/need plus consistency ([`sleep_performance`](re/score_formulas.py)) | 10.5 → **1.8** points |
-| **Sleep need** | 8 h (raised for long sleepers) plus 55 % of unmet need carried forward | Baseline + debt + recent-strain need − nap; debt is 1/2 or 9/14 of the last scored shortfall, capped at 7,668,000 ms ([`debt_ms`, `strain_need_ms`](re/score_formulas.py)) | 14.1 → **8.9** min |
-| **Day strain** | Edwards TRIMP on 50–90 % HRR zones, then 100 · ln(TRIMP + 1) / ln 7201 | A power of exponentially weighted minutes above 94 bpm ([`day_strain`](re/score_formulas.py)) | 2.46 → **0.73**; 2.30 → **0.13** without skiing or weightlifting |
-| **Workout zones** | 50/60/70/80/90 % of maximum HR | 40/60/70/80/90 % of heart-rate reserve, frozen before the workouts it was tested on ([ZR-1, `re/hrr_zones.py`](re/hrr_zones.py)) | 54 % → **2.5 %** of workout time in another zone |
+| **Recovery** | Charge: logistic (k = 1.6) over weighted z-scores: HRV 0.55, resting HR 0.20, sleep 0.15, respiration 0.05, skin temperature 0.05 | A logistic over HRV against a shrunken own baseline, sleep against its own mean, and resting HR ([`recovery_lead`](re/score_formulas.py)) | 9.4 → **7.4** points (leave-one-out, 27 nights), but 7 → 5 nights within 3; frozen, 1 of 9 unseen nights within 3 |
+| **Sleep performance** | Rest: 0.50 duration against need + 0.20 efficiency + 0.20 deep and REM share + 0.10 consistency | A power of asleep/need plus consistency ([`sleep_performance`](re/score_formulas.py)) | 10.6 → **1.8** points |
+| **Sleep need** | 8 h (raised for long sleepers) plus 55 % of unmet need carried forward | Baseline + debt + recent-strain need − nap; debt is 1/2 or 9/14 of the last scored shortfall, capped at 7,668,000 ms ([`debt_ms`, `strain_need_ms`](re/score_formulas.py)) | 15.6 → **9.3** min |
+| **Day strain** | Edwards TRIMP on 50–90 % HRR zones, then 100 · ln(TRIMP + 1) / ln 7201 | A power of exponentially weighted minutes above 94 bpm ([`day_strain`](re/score_formulas.py)) | 2.37 → **0.74**; 2.13 → **0.47** without skiing or weightlifting |
+| **Workout zones** | 50/60/70/80/90 % of maximum HR | 40/60/70/80/90 % of heart-rate reserve, frozen before the workouts it was tested on ([ZR-1, `re/hrr_zones.py`](re/hrr_zones.py)) | 62.1 % → **3.6 %** of workout time in another zone (21 workouts); the frozen 99 % per-workout bar holds on 4 of 21 |
 
 Rules and constants, with what was tried and ruled out: [re/SCORE_MODELS.md](re/SCORE_MODELS.md). Evidence:
 [FINDINGS §18](FINDINGS.md#18-our-values-and-whoops-scores-on-the-same-nights-own-strap--official-api). What NOOP would change, file by
@@ -70,8 +71,8 @@ file: [NOOP_HANDOFF.md](NOOP_HANDOFF.md#score-changes-noop-can-make).
 | **Newest-page clock** in GET_DATA_RANGE | timestamp scan, not fed to 5/MG sync | read field-exact at body offset 57 | 589 replies, 21 sessions ([§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk)); [PR #2824](https://github.com/ryanbr/noop/pull/2824) |
 | **History auto-continue** | keeps going at 0 pages behind | stops, because backlog = write − trim | [§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk); [PR #2823](https://github.com/ryanbr/noop/pull/2823) |
 | **Command table** | 80 commands | 87, including the new clock pair 146/147 and 155–159 (certificate transfer, `LOCK_DEVICE`), plus events 109 and 123 | the official app 5.473.0 and 5.475.0; [PR #2828](https://github.com/ryanbr/noop/pull/2828) |
-| **Re-reading a night after WHOOP's app synced it** | not possible: a trimmed night is gone for every client | an older acknowledgement during a transfer moves trim back; 4 spans re-read completely at about 120× realtime, trim restored | [§17](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap); [guide](re/REREAD_HISTORY.md) |
-| **R26 heart rate** | none | autocorrelation with an acceptance filter: 1.48 bpm on 391 of 1,145 bursts asleep, against 6.24 for a shuffled control | [§16](FINDINGS.md#16-r26-heart-rate-fails-awake-cause-and-quality-filter-own-strap) |
+| **Re-reading a night after WHOOP's app synced it** | not possible: a trimmed night is gone for every client | an older acknowledgement during a transfer moves trim back; re-read completely in 4 short spans and spans of 9 and 20 days, at 120–133× realtime, trim restored | [§17](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap); [guide](re/REREAD_HISTORY.md) |
+| **R26 heart rate** | none | autocorrelation with an acceptance filter: 1.85 bpm on 862 of 2,585 bursts asleep, against 6.84 for a shuffled control | [§16](FINDINGS.md#16-r26-heart-rate-fails-awake-cause-and-quality-filter-own-strap) |
 | **Where the scores come from** | — | proven computed on WHOOP's servers: no formula in the app | [§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk) |
 
 ### The WHOOP app and the raw data from the same night
@@ -85,11 +86,13 @@ on flash until the ring overwrites them, and it can be made to serve them again
   **older** page sets trim back to that page, and the strap serves from there. Outside a transfer the same frame does nothing. The
   firmware's own log confirms the position format, page u32 plus wrap count u32.
 - **What it gives.** Four separate spans of 6 to 8 hours across the ring re-read completely, at about 120× realtime: a night takes
-  3 to 4 minutes. The ring holds about 3 weeks at the normal rate of 245 pages an hour, so a wearer can sleep, let WHOOP's app sync,
+  3 to 4 minutes. Longer runs read 9 days and then 20 days (1,778,209 records) in one go. The ring holds about 3 weeks at the normal rate of 245 pages an hour, so a wearer can sleep, let WHOOP's app sync,
   and fetch the raw nights later in one batch.
 - **It leaves the app alone.** A final acknowledgement puts trim back where it was, and the app syncs on from there. After one run
   that left trim moved, the strap re-sent those pages to the app; WHOOP's API shows the day was not rescored.
-- **Scope.** One strap, firmware 50.43.2.0. `FORCE_TRIM` (25) is not needed and was never sent. Whether WHOOP scores older pages it
+- **Scope.** One strap, firmware 50.43.2.0 and 50.44.1.0. On 50.44.1.0 the strap moves trim but serves nothing in that transfer; a
+  second transfer without a new seek serves from the moved trim (20 days, 1,778,209 records, about 133× realtime, trim restored).
+  `FORCE_TRIM` (25) is not needed and was never sent. Whether WHOOP scores older pages it
   has never seen, when they are sent later, is not tested.
 
 Client: [`re/probe_read_pointer.py`](re/probe_read_pointer.py) (`fetch --span … --restore PAGE:WRAP`). Step-by-step guide and costs:
@@ -97,17 +100,17 @@ Client: [`re/probe_read_pointer.py`](re/probe_read_pointer.py) (`fetch --span �
 
 ### Metrics checked against WHOOP
 
-Thresholds fixed before the data ([`CRITERIA`](re/validate_own_strap.py)); 12 nights paired with WHOOP's values from its official API.
+Thresholds fixed before the data ([`CRITERIA`](re/validate_own_strap.py)); 31 nights paired with WHOOP's values from its official API.
 
 | Metric | Mean off WHOOP | Verdict |
 |---|---|---|
-| SpO₂ (R18 byte 82) | 0.53 %, r = 0.80; byte 82 tracks WHOOP better than any other R18 byte | Proven |
-| HRV (RMSSD) | 1.60 ms, r = 0.89 | Proven |
-| Respiratory rate from R-R | 0.16 per min, r = 0.77 | Proven |
-| Skin temperature | 0.08 °C, r = 0.93 | Proven |
-| Sleep onset | 13.9 min median; a near-constant lag | Proven |
-| Wake time | 9.6 min median | Proven |
-| Resting HR | 4.6 bpm low, r = 0.76: almost all of it a constant offset | Failed at 3 bpm; the offset is a lead |
+| SpO₂ (R18 byte 82) | 0.72 %, r = 0.81; byte 82 tracks WHOOP better than any other R18 byte | Proven |
+| HRV (RMSSD) | 1.69 ms, r = 0.91 | Proven |
+| Respiratory rate from R-R | 0.17 per min, r = 0.86 | Proven |
+| Skin temperature | 0.10 °C, r = 0.89 (29 nights) | Proven |
+| Sleep onset | 14.2 min median; a near-constant lag on 29 of 31 nights | Proven |
+| Wake time | 9.8 min median | Proven |
+| Resting HR | 4.7 bpm low, r = 0.82: almost all of it a constant offset | Failed at 3 bpm; the offset is a lead |
 
 ## How the score model fits together
 
@@ -151,7 +154,7 @@ one stops holding. Every analysis script is listed in [re/README.md](re/README.m
 |---|---|
 | **Canonical schema** | [`protocol/whoop5_protocol.json`](protocol/whoop5_protocol.json): GATT, envelope, 87 commands (82 from the current official app plus 5 firmware-only ones documented by NOOP), 58 events, 16 packet types, response bodies and record layouts. Every entry is tagged with where the fact comes from. |
 | **Byte-exact framing** | CRC16-Modbus header, CRC32 body, 4-byte padding, BLE fragment reassembly. Reproduces the strap's CLIENT_HELLO and history ACK byte for byte. |
-| **Metrics** (SpO₂, HRV, sleep, breathing, temperature, R26 HR) | `spo2_percent` from R18 byte 82 and `spo2_windows()` for one value per overnight measurement window; `rmssd_ms()` on R18 R-R; `sleep_periods()` (onset/offset, HR min/mean), `respiratory_rate()` from R-R (14.1 breaths/min on the captured night), `skin_temp_baseline()` (nightly mean/min/max, deviation), `hr_from_r26()` (1.48 bpm vs R18 on accepted bursts, asleep; §16). SpO₂, HRV, breathing, skin temperature, sleep onset and wake meet the bar fixed in advance against WHOOP on 12 nights ([status](#status-settled-did-not-hold-still-open)). In Python (`whoop5.experimental`, stdlib only), Swift and Kotlin (`Whoop5Experimental`); the three agree on the captured night to the last bit except trigonometry rounding in the last digit; see [§15](FINDINGS.md#15-metrics-sleep-periods-breathing-skin-temperature-r26-heart-rate-corpus). |
+| **Metrics** (SpO₂, HRV, sleep, breathing, temperature, R26 HR) | `spo2_percent` from R18 byte 82 and `spo2_windows()` for one value per overnight measurement window; `rmssd_ms()` on R18 R-R; `sleep_periods()` (onset/offset, HR min/mean), `respiratory_rate()` from R-R (14.1 breaths/min on the captured night), `skin_temp_baseline()` (nightly mean/min/max, deviation), `hr_from_r26()` (1.85 bpm vs R18 on accepted bursts, asleep; §16). SpO₂, HRV, breathing, skin temperature, sleep onset and wake meet the bar fixed in advance against WHOOP on 31 nights ([status](#status-settled-did-not-hold-still-open)). In Python (`whoop5.experimental`, stdlib only), Swift and Kotlin (`Whoop5Experimental`); the three agree on the captured night to the last bit except trigonometry rounding in the last digit; see [§15](FINDINGS.md#15-metrics-sleep-periods-breathing-skin-temperature-r26-heart-rate-corpus). |
 | **Record decoders** | Live HR + R-R (packet 40), R18 biometric summary, R20 optical blocks, R21 six-axis IMU, R22 v9 channels, R26 compact optical, R16/R17 MG ECG, IMU streams 51/52, events with payloads, console log text, history metadata. Unknown layouts are preserved raw, never dropped. |
 | **Sync support** | Field-exact `GET_DATA_RANGE` (page backlog and newest-page clock) and the `HISTORICAL_DATA_RESULT` ACK built from the verbatim HISTORY_END token. |
 | **Safety list** | The commands that can brick, wipe or lock a strap are flagged `destructive` in the schema and exposed in both languages. |
@@ -236,24 +239,24 @@ otherwise; the last column names the scope still to cover. Item numbers stay sta
 | H1 | Full connect → bond → hello → sync session | Done on macOS with this library's framing | iOS and Android (below) |
 | H4 | HISTORY_END token, second word | The firmware calls it the wrap count; pages above the write head are one lower (§17) | Other firmware |
 | H5 | R21 accelerometer scale, 4096 LSB/g | 1.003 g over 71,019 still seconds (§18) | Gyro scale (below) |
-| H9 | Re-reading trimmed history | An older `HISTORICAL_DATA_RESULT` during a transfer moves trim back; 4 spans re-read completely at about 120× realtime, trim restored, the official app syncs on ([§17](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap), [guide](re/REREAD_HISTORY.md)) | Other firmware and straps |
-| D2 | SpO₂ from R18 byte 82 | Byte 82 is the strap's reading: 30 s windows every 20 min during sleep on 3 straps, and the firmware's console text (§13). Against WHOOP on 12 nights: 0.53 %, r = 0.80, and no other R18 byte tracks WHOOP better (§18) | More wearers |
-| D3 | Sleep onset and wake from R18 band state | Onset 13.9 min and wake 9.6 min median from WHOOP on 12 nights; the onset lag is a near-constant 14.1 min (§15, §18) | Sleep stages (below) |
-| D4 | Heart rate from R26, asleep | 1.48 bpm from R18 on the 391 of 1,145 bursts `hr_from_r26` accepts, against 6.24 for a shuffled control (§16, §18) | Awake did not hold (below) |
-| D5 | Dense overnight HRV | R18 delivers 92 % of beats overnight with R-R in ms (§12); 1.60 ms from WHOOP, r = 0.89, on 12 nights (§18) | More wearers |
-| D6 | Respiratory rate from R-R sinus arrhythmia | 0.16 per min from WHOOP, r = 0.77, on 12 nights (§15, §18) | More wearers |
-| D7 | Skin temperature, R18 `u16@73 / 100 °C` | Agrees across three sources; 0.08 °C from WHOOP, r = 0.93, on 11 nights (§18) | Firmware other than 50.37–50.43 |
+| H9 | Re-reading trimmed history | An older `HISTORICAL_DATA_RESULT` during a transfer moves trim back; 4 short spans and spans of 9 and 20 days re-read completely at 120–133× realtime, trim restored, the official app syncs on; on 50.44.1.0 serving needs a second transfer ([§17](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap), [guide](re/REREAD_HISTORY.md)) | Firmware other than 50.43.2.0 and 50.44.1.0, other straps |
+| D2 | SpO₂ from R18 byte 82 | Byte 82 is the strap's reading: 30 s windows every 20 min during sleep on 3 straps, and the firmware's console text (§13). Against WHOOP on 31 nights: 0.72 %, r = 0.81, and no other R18 byte tracks WHOOP better (§18) | More wearers |
+| D3 | Sleep onset and wake from R18 band state | Onset 14.2 min and wake 9.8 min median from WHOOP on 31 nights; the onset lag is a near-constant 14.1 min on 29 of them (§15, §18) | Sleep stages (below) |
+| D4 | Heart rate from R26, asleep | 1.85 bpm from R18 on the 862 of 2,585 bursts `hr_from_r26` accepts, against 6.84 for a shuffled control (§16, §18) | Awake did not hold (below) |
+| D5 | Dense overnight HRV | R18 delivers 92 % of beats overnight with R-R in ms (§12); 1.69 ms from WHOOP, r = 0.91, on 31 nights (§18) | More wearers |
+| D6 | Respiratory rate from R-R sinus arrhythmia | 0.17 per min from WHOOP, r = 0.86, on 31 nights (§15, §18) | More wearers |
+| D7 | Skin temperature, R18 `u16@73 / 100 °C` | Agrees across three sources; 0.10 °C from WHOOP, r = 0.89, on 29 nights (§18) | Firmware other than 50.37–50.43 |
 
 Settled earlier and listed under [Evidence levels for the protocol](#evidence-levels-for-the-protocol): R-R in milliseconds (§8), the GET_DATA_RANGE
 newest-page clock (§3), and that WHOOP computes its scores on its servers (§3). The score model itself is Measured, out-of-sample
-and closer to WHOOP than NOOP on every score ([above](#what-noop-does-today-and-what-this-repository-adds)); it is short of the
-27-night bar for a score model.
+and closer to WHOOP than NOOP on the mean of every score ([above](#what-noop-does-today-and-what-this-repository-adds)). It now has
+27 to 31 nights, but frozen recovery holds on 1 of 9 unseen nights, so no formula is settled.
 
 ### Tested, did not hold
 
 | # | Item | Result | Bar fixed in advance |
 |---|---|---|---|
-| — | Resting HR (lowest 5-minute mean asleep) | 4.6 bpm below WHOOP on 12 nights, r = 0.76. Nearly all of it is a constant offset: 1.2 bpm after the shift, a lead (§18) | ≤ 3 bpm |
+| — | Resting HR (lowest 5-minute mean asleep) | 4.7 bpm below WHOOP on 31 nights, r = 0.82. Nearly all of it is a constant offset: 1.1 bpm after the shift, a lead (§18) | ≤ 3 bpm |
 | D4 | Heart rate from R26, awake and moving | Motion noise defeats it (§16) | — |
 | D4 | Heart rate from R20 outside one resting session | 12–28 bpm off on a second, awake session with a sparse reference (§14) | — |
 
@@ -307,10 +310,10 @@ Every fact in the schema carries one of these levels:
 | CLIENT_HELLO, HISTORY_END token, history ACK | corpus + own strap |
 | Command / event / packet-type numbers, destructive set, device families | apk |
 | GET_DATA_RANGE cursor fields and newest-page clock | corpus (589 replies, 21 sessions) + apk |
-| R18 heart rate, R-R (ms), steps, skin temperature, band state | corpus + own strap (0 undecodable in 1,967,128 frames) |
+| R18 heart rate, R-R (ms), steps, skin temperature, band state | corpus + own strap (0 undecodable in 3,977,396 frames) |
 | R-R unit (R18, 0x2A37; packet 40 moderate) | corpus (beat-for-beat match + phone clock) + own strap |
 | R20 block layout and which channels carry the pulse | corpus |
-| R26 contiguity and heart rate | corpus + own strap (391 of 1,145 bursts) |
+| R26 contiguity and heart rate | corpus + own strap (862 of 2,585 bursts) |
 | R16/R17 MG ECG structure, event payloads, console text | corpus + community |
 | Feature-flag keys and the official app's values | corpus |
 | R21 accelerometer scale | own strap |
@@ -337,13 +340,13 @@ out what only an app has.
 | Event payloads, console text | ✅ | names only | ✅ (console), partial events |
 | R20 optical blocks, all ten channels | ✅ | — | ✅ |
 | R21 IMU arrays, R26 delta reconstruction, R22 v9 | ✅ | summaries | ✅ |
-| HR from raw optical (R26, R20) | ✅ R26 asleep: 1.48 bpm with a shuffled control (§16); awake and R20 limited (§14) | — | ✅ PPG heart rate |
+| HR from raw optical (R26, R20) | ✅ R26 asleep: 1.85 bpm with a shuffled control (§16); awake and R20 limited (§14) | — | ✅ PPG heart rate |
 | Official app's feature-flag values and sync cadence | ✅ | — | flag keys only |
-| SpO₂ (R18 byte 82) | ✅ per-window helper and measurement schedule; 0.53 % from WHOOP, r = 0.80, on 12 nights | — | 🟡 tri-mode candidate, not shown as a metric |
+| SpO₂ (R18 byte 82) | ✅ per-window helper and measurement schedule; 0.72 % from WHOOP, r = 0.81, on 31 nights | — | 🟡 tri-mode candidate, not shown as a metric |
 | Device-family table incl. battery-pack service | ✅ | partial | `1150…` listed as unsupported |
 | Machine-readable schema with evidence per fact | ✅ | — | ✅ (no per-fact source) |
 | Python + Swift + Kotlin with enforced parity | ✅ | Rust + Swift | Swift + Kotlin |
-| Score formulas checked against WHOOP's own values | ✅ out-of-sample, closer than NOOP on every score ([above](#what-noop-does-today-and-what-this-repository-adds)) | — | own scorers (Charge, Effort, Rest) |
+| Score formulas checked against WHOOP's own values | ✅ out-of-sample, closer than NOOP on the mean of every score ([above](#what-noop-does-today-and-what-this-repository-adds)) | — | own scorers (Charge, Effort, Rest) |
 | WHOOP's workout zones (% of heart-rate reserve from 40 %) | ✅ | — | % of max HR from 50 % |
 | BLE client, storage, UI | — (out of scope) | ✅ | ✅ |
 
@@ -358,7 +361,7 @@ Python, derives HRV from R26).
 ## Using it from NOOP
 
 NOOP is what this project is for. [NOOP_HANDOFF.md](NOOP_HANDOFF.md) lists each change NOOP can take: the score formulas with their
-head-to-head against NOOP's own scorers, the protocol fixes, and the metrics on 12 paired nights. Each row says what to change, the
+head-to-head against NOOP's own scorers, the protocol fixes, and the metrics on 31 paired nights. Each row says what to change, the
 evidence, where it goes in NOOP, and the open PR if there is one.
 
 ## Contributing data
