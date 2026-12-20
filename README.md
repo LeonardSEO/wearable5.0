@@ -9,7 +9,7 @@
   <img alt="Device" src="https://img.shields.io/badge/device-WHOOP%205.0%20%2F%20MG-222">
   <img alt="Python" src="https://img.shields.io/badge/python-3.9%2B%20%C2%B7%20stdlib%20only-3776AB">
   <img alt="Swift" src="https://img.shields.io/badge/swift-5.9%2B%20%C2%B7%20no%20CoreBluetooth-F05138">
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
+  <img alt="License" src="https://img.shields.io/badge/license-MITNC--1.0-green">
   <img alt="Status" src="https://img.shields.io/badge/status-research%20preview-orange">
 </p>
 
@@ -404,4 +404,4 @@ This work stands on the community's protocol research. With thanks to:
 - [johnmiddleton12/wearable](https://github.com/johnmiddleton12/wearable), whose WHOOP 4.0 method this
   repository follows.
 
-Released under the [MIT License](LICENSE).
+Released under the [MITNC-1.0 License](LICENSE).
