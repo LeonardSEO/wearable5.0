@@ -1,17 +1,44 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   python:
+    # The library promises 3.9 and the standard library only.
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python-version }}" }
+      - run: cd python && python -m unittest discover -s tests -v
+  research:
+    # Every test, with nothing skipped except the opt-in corpus.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cd python && python3 -m unittest discover -s tests -v
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: pip install numpy scipy bleak build
+      - run: |
+          cd python
+          python -m unittest discover -s tests -v 2>&1 | tee ../tests.log
+          exit "${PIPESTATUS[0]}"
+        shell: bash
+      - run: |
+          if grep "\.\.\. skipped" tests.log | grep -v WHOOP5_CORPUS; then echo "a test was skipped"; exit 1; fi
+      - run: |
+          python -m build python --outdir dist
+          pip install --no-deps dist/*.whl
+          cd / && python -c "import whoop5; assert whoop5.schema()['commands']['34'] == 'GET_DATA_RANGE'"
   swift:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - run: cd Packages/Whoop5Protocol && swift test
-      - run: cd Packages/Whoop5Protocol && swift run whoop5-decode --parity ../../fixtures/golden.json
+      - run: swift test
+      - run: swift run whoop5-decode --parity fixtures/golden.json
   kotlin:
     runs-on: ubuntu-latest
     steps:
@@ -29,3 +56,4 @@ jobs:
           cmp fixtures/golden.json Packages/Whoop5Protocol/Tests/Whoop5ProtocolTests/Resources/golden.json
           cmp protocol/whoop5_protocol.json kotlin/src/main/resources/whoop5_protocol.json
           cmp fixtures/golden.json kotlin/src/test/resources/golden.json
+          cmp LICENSE python/LICENSE

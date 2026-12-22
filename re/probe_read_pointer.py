@@ -6,7 +6,8 @@ fetch and midstream --ack-older move trim backwards (FINDINGS §17), which makes
 
   range          read write/trim/capacity only
   probe TARGET   try each payload, read back with GET_DATA_RANGE; stops as soon as the range changes
-  fetch          re-read --span with an older acknowledgement during a burst, then optionally --restore trim
+  fetch          re-read --span with an older acknowledgement during a burst, then optionally --restore trim; the trim it
+                 found is stored in <out>/trim_before.json before it moves
                  (--resume continues a dropped multi-day fetch from the current trim; re-launch until it reaches stop)
   backfill       send older nights to the official app: find the page of --start and report; with --apply move trim
                  back to it and stop, so the app's next sync serves everything from there. --undo PAGE:WRAP puts trim back
@@ -42,6 +43,7 @@ TO_STRAP = "fd4b0002-cce1-4033-93ce-002d5875f58a"
 NOTIFY = ["fd4b0003-cce1-4033-93ce-002d5875f58a", "fd4b0004-cce1-4033-93ce-002d5875f58a",
           "fd4b0005-cce1-4033-93ce-002d5875f58a"]
 MAX_PAGE_TIME_ERROR_S = 3600
+FETCH_IDLE_S = 25
 TIME_SEARCH_PAGES, TIME_SEARCH_STEP = 2048, 32  # pages without a time can run for hundreds of pages
 CLIENT_HELLO, SEND_HISTORY, HISTORY_RESULT, ABORT_HISTORY, SET_READ_POINTER, GET_DATA_RANGE = 145, 22, 23, 20, 33, 34
 
@@ -116,7 +118,7 @@ async def time_of(s: "Strap", page: int, wrap: int) -> int:
 async def valid_time(time_at, behind: int) -> tuple[int, int] | None:
     """The nearest page with a stored time; some pages hold 0 or the all-ones sentinel."""
     for off in range(0, TIME_SEARCH_PAGES + 1, TIME_SEARCH_STEP):
-        for candidate in {behind + off, behind - off}:
+        for candidate in {behind + off, max(behind - off, 0)}:  # past the write head lie the oldest pages
             t = await time_at(candidate)
             if t not in (0, 0xFFFFFFFF):
                 return candidate, t
@@ -166,6 +168,39 @@ def backfill_refusal(start: float, found: int, page_behind: int, trim_behind: in
     return None
 
 
+def resume_refusal(served: list[int], start: float, stop: float) -> str | None:
+    """Why a fetch must not continue from the current trim, or None, from the record times of its first chunk. Outside the span,
+    every acknowledgement moves trim past records the official app has not read yet."""
+    if min(served) > stop:
+        return "trim is past the span; the seek has not happened"
+    if min(served) < start - MAX_PAGE_TIME_ERROR_S:
+        return "trim is before the span"
+    return None
+
+
+def position(text: str, out: str) -> tuple[int, int]:
+    """PAGE:WRAP, or `saved` for the trim that `fetch` stored before it moved it."""
+    if text == "saved":
+        with open(os.path.join(out, "trim_before.json")) as fh:
+            saved = json.load(fh)
+        return saved["page"], saved["wrap"]
+    page, wrap = text.split(":")
+    return int(page), int(wrap)
+
+
+def save_trim(r: dict, out: str) -> None:
+    """Store the current trim, unless an earlier fetch into this folder already stored a newer one it still has to restore."""
+    path = os.path.join(out, "trim_before.json")
+    page, wrap = page_wrap(r["behind"], r)
+    if os.path.exists(path):
+        with open(path) as fh:
+            saved = json.load(fh)
+        if (saved["wrap"], saved["page"]) >= (wrap, page):
+            return
+    with open(path, "w") as fh:
+        json.dump({"page": page, "wrap": wrap}, fh)
+
+
 async def first_chunk(s: "Strap") -> bool:
     s.meta.clear()
     await s.send(SEND_HISTORY, b"\x00")
@@ -210,33 +245,40 @@ async def run(args) -> int:
             # left where the span ended, or at --restore PAGE:WRAP.
             parse = lambda v: dt.datetime.strptime(v, "%Y-%m-%d %H:%M").timestamp()
             start, stop = parse(args.span[0]), parse(args.span[1])
-            s.meta.clear()
-            await s.send(SEND_HISTORY, b"\x00")
-            end = time.time() + 15
-            while time.time() < end and not any(m[0] == 2 for m in s.meta):
-                await asyncio.sleep(0.05)
-            if not any(m[0] == 2 for m in s.meta):
+            if args.restore and (args.resume or args.restore != "saved"):
+                position(args.restore, args.out)  # a typing error or a missing file must show before trim moves
+            if not await first_chunk(s):
                 print("no first chunk")
                 return 5
-            s.records.clear()
-            s.meta.clear()
+            stale = None
             if args.resume:
-                # Serving already follows trim; a dropped multi-day fetch continues from where trim was left.
-                print(f"resuming from trim {before['trim']} ({before['pointer_time']})", flush=True)
-                await s.send(HISTORY_RESULT, b"\x01" + s.end_token)  # the first chunk is saved; the strap waits for this
+                # Serving follows trim, and nothing is acknowledged yet, so the first chunk shows where trim is without moving it.
+                served = [t for _, t in s.records]
+                refusal = resume_refusal(served, start, stop) if served else None
+                if refusal or not served:
+                    await s.send(ABORT_HISTORY, b"\x00")
+                    print(f"refused, trim not moved: {refusal}" if refusal else "first chunk without records", flush=True)
+                    return 4 if refusal else 5
+                print(f"resuming from trim {before['trim']}", flush=True)
             else:
+                stale = s.end_token  # the strap repeats this HISTORY_END until it takes the seek
                 page, wrap = await find_page(s, start, before)
                 print(f"start page {page} wrap {wrap} at", dt.datetime.fromtimestamp(await time_of(s, page, wrap)),
                       flush=True)
-                await s.send(HISTORY_RESULT, b"\x01" + struct.pack("<II", page, wrap))
+                save_trim(before, args.out)
                 s.records.clear()
                 s.meta.clear()
+                await s.send(HISTORY_RESULT, b"\x01" + struct.pack("<II", page, wrap))
+                print("seek sent", flush=True)
             acked, last, t0, reached = 0, time.time(), time.time(), False
-            while time.time() - last < 25:
+            while time.time() - last < FETCH_IDLE_S:
                 ends = [m for m in s.meta if m[0] == 2]
                 started, reached_stop, newest = span_progress([t for _, t in s.records], stop)
                 if len(ends) > acked:
                     acked = len(ends)
+                    if s.end_token == stale:
+                        continue
+                    stale = None
                     last = time.time()
                     if acked % 20 == 0:
                         rate = (newest - start) / max(1, time.time() - t0)
@@ -253,20 +295,27 @@ async def run(args) -> int:
                   f"{dt.datetime.fromtimestamp(max(times))}" if times else "no records", flush=True)
             if reached:
                 print("reached stop", flush=True)
-            if reached and args.restore:
-                p, w = (int(v) for v in args.restore.split(":"))
-                await s.send(HISTORY_RESULT, b"\x01" + struct.pack("<II", p, w))
+            target = position(args.restore, args.out) if reached and args.restore else None
+            if target:
+                await s.send(HISTORY_RESULT, b"\x01" + struct.pack("<II", *target))
                 await asyncio.sleep(1)
-                print("restored to", p, w, flush=True)
             await s.send(ABORT_HISTORY, b"\x00")
             await asyncio.sleep(1)
             r = await s.data_range()
             print("end:", {k: v for k, v in (r or {}).items() if k != "hex"}, flush=True)
+            if target:
+                if not r or r["trim"] != target[0]:
+                    print(f"trim not restored; put it back with: backfill --undo {target[0]}:{target[1]}", flush=True)
+                    return 6
+                print("restored to", *target, flush=True)
+                if args.restore == "saved":
+                    os.remove(os.path.join(args.out, "trim_before.json"))
+            return 0 if reached else 7
         elif args.mode == "backfill":
             state = os.path.join(args.out, "backfill_state.jsonl")
             shown = {k: v for k, v in before.items() if k != "hex"}
             if args.undo:
-                page, wrap = (int(v) for v in args.undo.split(":"))
+                page, wrap = position(args.undo, args.out)
                 after = await move_trim(s, page, wrap)
                 print("undo end:", {k: v for k, v in (after or {}).items() if k != "hex"}, flush=True)
                 return 0 if after and after["trim"] == page else 6
@@ -283,7 +332,7 @@ async def run(args) -> int:
                 return 4
             if not args.apply:
                 print("plan only: trim not moved. To undo after --apply: "
-                      f"--undo {before['trim']}:{before['wrap']}", flush=True)
+                      "--undo {}:{}".format(*page_wrap(before["behind"], before)), flush=True)
                 return 0
             with open(state, "a") as log:
                 log.write(json.dumps({"t": time.time(), "before": shown, "page": page, "wrap": wrap, "start": args.start}) + "\n")
@@ -292,7 +341,7 @@ async def run(args) -> int:
             if not after or after["trim"] != page:
                 print("trim did not reach the page; check before connecting the app")
                 return 6
-            print(f"trim moved. To undo before the app syncs: --undo {before['trim']}:{before['wrap']}", flush=True)
+            print("trim moved. To undo before the app syncs: --undo {}:{}".format(*page_wrap(before["behind"], before)), flush=True)
         elif args.mode == "drain":
             # A normal sync: every HISTORY_END is logged to frames.jsonl (flushed) before its acknowledgement.
             s.meta.clear()
@@ -424,12 +473,12 @@ if __name__ == "__main__":
     ap.add_argument("--ack-current", action="store_true")
     ap.add_argument("--wrap", type=int)
     ap.add_argument("--span", nargs=2, help='"YYYY-MM-DD HH:MM" start and stop, local time')
-    ap.add_argument("--restore", help="PAGE:WRAP to leave trim at after a fetch")
-    ap.add_argument("--resume", action="store_true", help="continue a dropped fetch from the current trim, no seek")
+    ap.add_argument("--restore", help="PAGE:WRAP to leave trim at after a fetch, or `saved` for where it was before")
+    ap.add_argument("--resume", action="store_true", help="continue a dropped fetch from the current trim, no seek; refused when trim is outside --span")
     ap.add_argument("--ack-older", action="store_true")
     ap.add_argument("--start", help='backfill: "YYYY-MM-DD HH:MM", local time')
     ap.add_argument("--apply", action="store_true", help="backfill: really move trim; without it this only reports")
-    ap.add_argument("--undo", help="backfill: PAGE:WRAP to put trim back to")
+    ap.add_argument("--undo", help="backfill: PAGE:WRAP, or `saved`, to put trim back to")
     a = ap.parse_args()
     if a.mode == "probe" and a.target is None:
         ap.error("probe needs TARGET")

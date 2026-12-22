@@ -12,10 +12,12 @@ and writes a donation folder plus a .zip next to it:
   MANIFEST.json         counts per frame type, time span, firmware version, what was removed
   README.txt            what the donation contains
 
-Removed automatically:
-  - frames that carry identity: GET_HELLO / GET_HELLO_HARVARD replies (serial, identity blocks), advertising
-    name get/set, battery-pack info replies and events, the identity events 61/62
-  - any frame whose bytes contain a strap-serial pattern (5AG…, 5AM…, MGB…) or a MAC address
+Only listed frame types are kept: sensor records, live heart rate, history metadata, events, and commands for
+heart rate, clock, history, battery, alarms and feature flags. Removed:
+  - every other frame: hello and advertising-name traffic, all battery-pack packets (they carry the pack's
+    serial) and the firmware's console text (it can hold the strap's name, split over several frames)
+  - events that embed a serial or belong to a Bluetooth connection
+  - any kept frame whose bytes still contain a serial or MAC address pattern
   - everything else in an HCI capture (phone addresses, other devices, pairing keys): only WHOOP frames
     are extracted
   - the WHOOP journal export and any notes / free-text column
@@ -45,11 +47,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "python"))
 from harvest_frames import frames_in_buffer, frames_in_text  # noqa: E402
-from whoop5.decode import decode_frame  # noqa: E402
+from whoop5.decode import decode_frame, schema  # noqa: E402
 
-SERIAL = re.compile(rb"(?:5A[GM]|MGB)[0-9]{6,}")
+# Only these leave the machine. A list of what to drop missed the battery pack's serial and the strap's name.
+KEEP_PACKETS = {40, 43, 47, 48, 49, 51, 52}            # live HR, records, events, history metadata, IMU streams
+KEEP_COMMANDS = {3, 11, 20, 22, 23, 26, 34, 66, 67, 69, 117, 118, 120, 128, 146, 147}  # HR, clock, history, battery, alarm, flags
+SERIAL = re.compile(rb"[0-9]?[A-Z]{1,3}[0-9]{6,}")  # 5A########, 5AG#######, MGB#######, a pack's ...5AP#######
 MAC_TEXT = re.compile(rb"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
-IDENTITY_COMMANDS = {35, 145, 76, 77, 140, 141, 151}   # hello, advertising name, battery-pack info
 IDENTITY_EVENTS = {61, 62, 109}                        # events that embed a serial / pack identity
 EXPORT_FILES = {
     "physiological_cycles.csv": "physiological_cycles.csv", "physiologische_zyklen.csv": "physiological_cycles.csv",
@@ -61,12 +65,13 @@ FREE_TEXT = re.compile(r"note|notiz|question|frage|answer|antwort|comment|kommen
 
 def identity_reason(frame: bytes, d: dict) -> str | None:
     t = d["packet_type"]
-    if t == 36 and d.get("command") in IDENTITY_COMMANDS:
-        return f"identity reply ({d.get('command_name')})"
-    if t == 35 and frame[10] in {77, 140}:
-        return "advertising-name write"
-    if t == 48 and d.get("event") in IDENTITY_EVENTS:
-        return f"identity event ({d.get('event_name')})"
+    if t in (35, 36):
+        if frame[10] not in KEEP_COMMANDS:
+            return f"command not on the keep list ({schema()['commands'].get(str(frame[10]), frame[10])})"
+    elif t not in KEEP_PACKETS:
+        return f"packet type not on the keep list ({d['packet']})"
+    if t == 48 and (d.get("event") in IDENTITY_EVENTS or "BLE" in d.get("event_name", "")):
+        return f"identity or connection event ({d.get('event_name')})"
     if SERIAL.search(frame) or MAC_TEXT.search(frame):
         return "serial or MAC pattern"
     return None
@@ -219,8 +224,8 @@ def main(argv=None) -> int:
         json.dump(manifest, fh, indent=2)
     with open(os.path.join(out, "README.txt"), "w") as fh:
         fh.write("WHOOP 5.0 / MG data donation for https://github.com/LeonardSEO/wearable5.0\n\n"
-                 "frames.jsonl contains CRC-valid strap frames only (sensor records, events, command replies).\n"
-                 "Identity-bearing frames, serial numbers and MAC addresses were removed; see MANIFEST.json.\n"
+                 "frames.jsonl contains CRC-valid strap frames only (sensor records, events, selected commands).\n"
+                 "Only listed frame types are kept; names, serial numbers and MAC addresses are left out, see MANIFEST.json.\n"
                  "whoop_export/ (if present) holds the WHOOP export without notes or journal entries.\n"
                  "Dates are kept so frames can be compared with the export. Check the files before sharing.\n")
     shutil.make_archive(out, "zip", out)

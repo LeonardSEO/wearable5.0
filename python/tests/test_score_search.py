@@ -58,19 +58,16 @@ class Search(unittest.TestCase):
         self.assertNotIn("strain", ss.TARGETS["recovery"]["inputs"])
         self.assertNotIn("recovery", ss.TARGETS["recovery"]["inputs"])
 
-    def test_noop_input_uses_only_well_covered_cycles_and_turns_nan_into_null(self):
+    def test_noop_comparison_uses_only_well_covered_spans(self):
         spec = importlib.util.spec_from_file_location("noop_compare", os.path.join(os.path.dirname(_path), "noop_compare.py"))
         nc = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(nc)
-        import datetime as dt
-        start = dt.datetime(2026, 11, 1, 0, 0)
-        hr = {int(start.timestamp()) + i: 60 for i in range(90)}
-        full = {"start": str(start), "end": str(start + dt.timedelta(seconds=100)), "rhr": math.nan}
-        thin = {"start": str(start), "end": str(start + dt.timedelta(seconds=1000)), "rhr": 50.0}
-        out = nc.build_input([full, thin], hr)
-        self.assertEqual(len(out["cycles"][0]["hr"]), 90)
-        self.assertEqual(out["cycles"][1]["hr"], [])
-        self.assertIsNone(out["cycles"][0]["restingHR"])
+        try:
+            spec.loader.exec_module(nc)
+        except ImportError:
+            self.skipTest("needs scipy")
+        secs = list(range(1000, 1080)) + [1100]
+        self.assertEqual(nc.covered(secs, 1000, 1100), secs[:80])  # 80 %, and the end is exclusive
+        self.assertIsNone(nc.covered(secs, 1000, 1102))
 
 
 if __name__ == "__main__":

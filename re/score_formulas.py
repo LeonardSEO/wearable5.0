@@ -30,19 +30,26 @@ def strain_need_ms(day_strain: float) -> float:
 
 
 def sleep_performance(asleep: int, need: int, consistency: float, high_stress_min: float = 0) -> float:
-    """consistency 0 (WHOOP's value before it has history) counts as 80. The stress term rests on one night."""
+    """0-100. consistency 0 (WHOOP's value before it has history) counts as 80. The stress term rests on one night. Fitted on
+    normal nights: the power falls below 0 under about a third of the need, where it is held at 0."""
+    if need <= 0:
+        raise ValueError("need must be positive")
+    if asleep <= 0:
+        return 0.0
     c = consistency or 80
-    return 94.81929 - 4.67893 * (asleep / need) ** -2.88390 + 0.23588 * (c - 80) - 0.0862 * high_stress_min
+    v = 94.81929 - 4.67893 * (asleep / need) ** -2.88390 + 0.23588 * (c - 80) - 0.0862 * high_stress_min
+    return max(0.0, min(100.0, v))
 
 
 def day_strain(minute_hr: list[float]) -> float:
-    """Per-minute mean HR on the strap's own scale (about WHOOP + 3 bpm). Cardio load only: days with muscular workouts read low."""
+    """0-21. Per-minute mean HR on the strap's own scale (about WHOOP + 3 bpm). Cardio load only: days with muscular workouts read
+    low. The fit does not level off towards 21 as WHOOP's scale does, so long hard days reach the limit too early."""
     load = sum(math.exp(0.065 * (h - 100)) for h in minute_hr if h >= 94)
-    return 0.78115 * load ** 0.40855
+    return min(21.0, 0.78115 * load ** 0.40855)
 
 
-def zone_seconds(second_hr: list[int], rest: int = 57, hr_max: int = 189) -> list[int]:
-    """Seconds in WHOOP zones 0-5 by heart-rate reserve, edges 40/60/70/80/90 %."""
+def zone_seconds(second_hr: list[int], rest: int = 58, hr_max: int = 189) -> list[int]:
+    """Seconds in WHOOP zones 0-5 by heart-rate reserve, edges 40/60/70/80/90 %. Rest and maximum are personal; 58 is ZR-1's."""
     z = [0] * 6
     for h in second_hr:
         z[sum((h - rest) / (hr_max - rest) * 100 >= e for e in (40, 60, 70, 80, 90))] += 1
@@ -54,7 +61,10 @@ def recovery_lead(history: list[tuple[float, float]], hrv: float, sleep_perf: fl
     to the own mean, sleep against its own running mean, and resting HR. The logistic flattens the top, where the earlier
     multiplicative form ran high as HRV rose. history = (hrv, sleep_performance) of every earlier night, calibrating nights
     included. rhr is on WHOOP's scale: the strap's resting HR reads about 4.6 bpm lower, so add 4.6. Personal: the HRV prior
-    (103.26, weight 5.03) and the resting-HR reference of 60 folded into the intercept."""
+    (103.26, weight 5.03) and the resting-HR reference of 60 folded into the intercept. Earlier nights without an HRV are left out."""
+    if hrv <= 0:
+        raise ValueError("hrv must be positive")
+    history = [(h, s) for h, s in history if h > 0]
     n = len(history)
     base = math.exp((5.0265 * math.log(103.2555) + sum(math.log(h) for h, _ in history)) / (5.0265 + n))
     s_ref = sum(s for _, s in history) / n if n else sleep_perf

@@ -70,6 +70,12 @@ def summary(label: str, pairs, tol: float, unit: str = "") -> dict:
     return out
 
 
+def covered(secs: list[int], b0: float, b1: float) -> list[int] | None:
+    """The strap seconds inside [b0, b1), or None when they cover less than 80 % of it."""
+    part = secs[bisect.bisect_left(secs, b0):bisect.bisect_left(secs, b1)]
+    return part if len(part) >= 0.8 * (b1 - b0) else None
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("api")
@@ -125,18 +131,18 @@ def main() -> None:
         if not c.get("end"):
             continue
         b0, b1 = parse(c["start"]).timestamp(), parse(c["end"]).timestamp()
-        i, j = bisect.bisect_left(secs, b0), bisect.bisect_left(secs, b1)
-        if j - i < 0.8 * (b1 - b0):
+        inside = covered(secs, b0, b1)
+        if inside is None:
             continue
         sports = {w["sport_name"] for w in api["workouts"] if c["start"] <= w["start"] < c["end"]}
-        cyc_in.append({"hr": [[t, hr[t]] for t in secs[i:j]], "restingHR": rhr_at.get(c["start"][:16]), "maxHR": peak})
+        cyc_in.append({"hr": [[t, hr[t]] for t in inside], "restingHR": rhr_at.get(c["start"][:16]), "maxHR": peak})
         cyc_rows.append({"start": c["start"], "strain": c["score"]["strain"], "muscular": bool(sports & MUSCULAR),
                          "minutes": [minute_hr[m] for m in range(int(b0) // 60, int(b1) // 60) if m in minute_hr]})
     wk_in, wk_rows = [], []
     for w in sorted(api["workouts"], key=lambda w: w["start"]):
         b0, b1 = int(parse(w["start"]).timestamp()), int(parse(w["end"]).timestamp())
-        sec = [t for t in range(b0, b1) if t in hr]
-        if len(sec) < 0.8 * (b1 - b0):
+        sec = covered(secs, b0, b1)
+        if sec is None:
             continue
         wk_in.append({"hr": [[t, hr[t]] for t in sec], "maxHR": max_hr})
         wk_rows.append({"start": w["start"], "hrs": [hr[t] for t in sec], "duration": b1 - b0,
@@ -249,6 +255,9 @@ def main() -> None:
     print(f"Workout zones (% of the workout in a different zone than WHOOP; maximum HR {max_hr} for both):")
     for tag, unseen in (("workouts after ZR-1 was frozen", True), ("workouts ZR-1 was chosen on", False)):
         sel = [(w, z) for w, z in zip(wk_rows, out["zones"]) if w["unseen"] == unseen]
+        if not sel:
+            print(f"  {tag:32s} no workout with strap heart rate")
+            continue
         for name, get in (("NOOP %HRmax 50/60/70/80/90", lambda w, z: z), ("ours ZR-1 %HRR 40/60/70/80/90", lambda w, z: zone_seconds(w["hrs"], ZR1_REST, max_hr))):
             wrong = [sum(abs(p - q) for p, q in zip(get(w, z), w["whoop"])) / 2 / w["duration"] * 100 for w, z in sel]
             key = f"zones_{'noop' if name.startswith('NOOP') else 'ours'}_{'unseen' if unseen else 'chosen_on'}"

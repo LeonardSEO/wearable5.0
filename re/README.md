@@ -9,6 +9,7 @@ demand into `re/corpus/` (gitignored); only scripts and results are committed.
 | `organize_corpus.py` | Arrange harvested frames and original files into a local corpus with a manifest | `frames/`, `captures/`, `ground_truth/`, `MANIFEST.csv` |
 | `prepare_donation.py` | Turn your own archive, logs, HCI capture and WHOOP export into a privacy-safe donation zip | `frames.jsonl`, `whoop_export/`, `MANIFEST.json` |
 | `export_noop_db.py` | Export the raw frames NOOP keeps with `enableRawCapture` on (read-only snapshot of its database) | `frames.jsonl`, `whoop.sqlite` |
+| `second_wearer.py` | Do another wearer's formulas hold on these nights? ([issue #1](https://github.com/LeonardSEO/wearable5.0/issues/1)) | aggregates on stdout, summarised in FINDINGS §18 |
 | `strain_model.py` | Build WHOOP day strain from per-second HR (zones -> TRIMP -> log fit); needs each strain cycle's whole span re-read | fit stats on stdout |
 | `compare_noop.py` | Which commands, events and packet types differ between this schema and NOOP's | difference list on stdout |
 | `score_search.py` | Search all transforms and combinations of the export's inputs for WHOOP's scores, judged on a holdout and against shuffled scores | verdict per score, `results/score_search_strain_public.txt` |
@@ -66,15 +67,15 @@ Each check reports PASS, FAIL or WAITING against the `CRITERIA` at the top of th
 need at least 5 nights that appear in both the frames and the export. A night synced by NOOP never reaches
 WHOOP's servers, so let the official app sync first and re-read the night afterwards.
 
-## Weekly loop to prove SpO2 (and feed the score models)
+## Weekly loop to add paired nights
 
-SpO2 is the flagship claim and needs 5 paired nights (ours + WHOOP's own). Each round:
+Every check and score model gets stronger with more nights that have both our values and WHOOP's. Each round:
 
 1. Wear the strap overnight; let the official WHOOP app sync, and export your data from the app.
-2. Re-read the same night(s) raw from the strap: `re/refetch.sh <WhoopProbe.app> <venv-site-packages> <out> "<start>" "<stop>" 2654:7` (see REREAD_HISTORY.md). The strap keeps ~3 weeks, so a batch of nights re-reads in one pass.
+2. Re-read the same night(s) raw from the strap: `re/refetch.sh <WhoopProbe.app> <venv-site-packages> <out> "<start>" "<stop>"` (see REREAD_HISTORY.md). It stores where trim was and puts it back. The strap keeps ~3 weeks, so a batch of nights re-reads in one pass.
 3. Save an API snapshot with `re/whoop_api_fetch.py` and run `re/pipeline.sh <data-folder> <api-snapshot> [export.zip]`.
 
-`validate_own_strap.py` flips SpO2 from WAITING to PASS/FAIL once 5 nights are paired; the same nights also accrue toward the ~20-cycle score fits.
+`validate_own_strap.py` reports a verdict from 5 paired nights on.
 
 ## Donating data
 
@@ -86,8 +87,8 @@ Most useful, in order:
 1. One or more **overnight** history offloads (NOOP's `rejected_history.jsonl`, strap logs, or an HCI
    capture of the official app) together with the WHOOP data export for the same nights.
 2. Sessions with R21 IMU or R22 records (none are public yet).
-3. Firmware versions other than 50.37–50.42.
+3. Firmware versions other than 50.37–50.44.
 
-The tool keeps only CRC-valid 5/MG frames and strips identifiers (see its docstring for the exact
-rules). Dates stay in, because they are what lines frames up with the export. Read `MANIFEST.json`
+The tool keeps only CRC-valid 5/MG frames of listed types (see its docstring); firmware console text and battery-pack
+packets stay out, because they can name the strap or hold a serial. Dates stay in, because they are what lines frames up with the export. Read `MANIFEST.json`
 before you share the zip.

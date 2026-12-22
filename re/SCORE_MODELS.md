@@ -9,7 +9,7 @@ Code: `re/score_formulas.py`. Verdicts follow FINDINGS: these are **Measured** o
 bar, but frozen recovery fails on unseen nights and day strain misses the tolerance on most cycles, so no formula is settled. Every count below is out-of-sample (leave-one-out with the constants refitted per fold, a rule frozen before
 the data, or a prediction registered before the night and scored after it), except the baseline and recent-strain rows, whose
 constants were fitted on these nights; their errors are milliseconds and seconds, and the need's minutes come from the debt chain. Personal constants belong to this wearer; a client
-fills those slots from its own baselines. The structure and the other constants carry over.
+fills those slots from its own baselines. A second wearer showed which parts carry over ([below](#a-second-wearer)).
 
 | Score | Formula | Out-of-sample result |
 |---|---|---|
@@ -37,6 +37,33 @@ onset lags WHOOP's by 14.1 min on 29 of 31 nights (SD 1.8; 38 and 51 min on the 
 | REC-PS (no RHR term) | 0 of 4 within 3; retired 17 Nov |
 | REC-RHR (multiplicative, with RHR) | 4 of 7 within 3; the three misses all ran high (+3.7, +7.0, +14.3) as HRV rose; retired 25 Nov |
 | REC-L | 1 of 9 within 3 (+15.4, −3.1, +1.7, +4.3, +11.9, +9.1, +22.1, +18.5, +22.0); eight of nine ran high |
+
+## A second wearer
+
+[issue #1](https://github.com/LeonardSEO/wearable5.0/issues/1): one WHOOP MG wearer, 660 cycles and 387 workouts, their own numbers. Mean off WHOOP:
+
+| Score | Ours as shipped | Ours refitted to them | Theirs |
+|---|---:|---:|---:|
+| Recovery (REC-L), points | 11.9 | 9.8 | 4.3 |
+| Sleep performance (SP-C2), points | 4.3 | 2.1 | 1.6 |
+| Day strain (DS-E) | 1.48 | 1.43 | 1.10 |
+| Workout zones (ZR-1), % of time | 16.1 | 4.2 | 3.2 |
+
+The other way round, their formulas with their constants on our nights (`re/second_wearer.py`, WHOOP's inputs on both sides):
+
+| Score | Theirs, never fitted here | Ours |
+|---|---|---|
+| Recovery, 21 nights with 10 or more before them | 3.2 points, 16 within 3 | REC-L 7.6, 7 within 3 |
+| Recovery, the 9 nights REC-L had not seen | 3.1 points, 6 within 3 | REC-L 12.1, 2 within 3 (see below) |
+| Sleep performance, 31 nights | 2.1 points, 19 within 2 | SP-C2 1.2, 26 within 2, partly fitted on these nights |
+
+REC-L has 2 of 9 here and 1 of 9 in the table above. Leaving the wearer's first night out of the history gives that table's errors to
+within 0.14, and moves one borderline night from −3.0 to −3.1.
+
+What REC-L lacks is a lead, not a result: their formula differs in several terms at once (7- and 30-night HRV medians, HRV variability,
+consistency, no resting HR), and no single one was tested alone. Their debt switch, 9/14 when the last sleep performance was above
+74 %, is right on 18 of our 22 deciding nights and on about 75 % of theirs, so it is better than a REM threshold (15 of 22) but not the rule.
+REC-L stays in `re/score_formulas.py` as the record of what was frozen; [whoop-formulas](https://github.com/majcheradam/whoop-formulas) is the one to use.
 
 ## Head-to-head with NOOP
 

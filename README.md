@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>A reverse-engineered scoring model and an open, tested protocol library for the WHOOP&nbsp;5.0&nbsp;/&nbsp;MG band.</b><br>
-  Recovery, sleep and strain closer to WHOOP than NOOP today, from your own strap over Bluetooth LE.
+  Sleep score, sleep need, day strain and workout zones closer to WHOOP than NOOP today, from your own strap over Bluetooth LE.
 </p>
 
 <p align="center">
@@ -20,8 +20,9 @@
 
 1. **A reverse-engineered scoring model.** WHOOP computes Recovery, Sleep performance, sleep need and Day Strain on its servers,
    so there is no formula in the app to read. This repository rebuilt them from WHOOP's own input/output pairs. On the same nights,
-   cycles and workouts, it lands closer to WHOOP than NOOP's own scorers on the mean of every score; on recovery NOOP still has more
-   nights within 3 points. One command reproduces the comparison.
+   cycles and workouts, it lands closer to WHOOP than NOOP's own scorers on sleep, strain and workout zones. Recovery is not solved
+   here: ours is closer on the mean, but NOOP has more nights within 3 points and ours fails on unseen nights. The best recovery
+   formula so far comes from a second wearer ([below](#a-second-wearer)). One command reproduces each comparison.
 2. **An open, tested protocol library.** One canonical, versioned description of the 5/MG wire protocol, with matching decoders in
    Python, Swift and Kotlin that are tested against each other and against frames from real straps. It is the 5/MG counterpart of
    [johnmiddleton12/wearable](https://github.com/johnmiddleton12/wearable) (WHOOP 4.0).
@@ -64,13 +65,26 @@ Rules and constants, with what was tried and ruled out: [re/SCORE_MODELS.md](re/
 [FINDINGS §18](FINDINGS.md#18-our-values-and-whoops-scores-on-the-same-nights-own-strap--official-api). What NOOP would change, file by
 file: [NOOP_HANDOFF.md](NOOP_HANDOFF.md#score-changes-noop-can-make).
 
+### A second wearer
+
+A second WHOOP wearer tested these formulas on 660 cycles of their own ([issue #1](https://github.com/LeonardSEO/wearable5.0/issues/1)) and published [whoop-formulas](https://github.com/majcheradam/whoop-formulas) (MIT).
+
+- **Carried over to them:** the zone edges at 40/60/70/80/90 % of heart-rate reserve, and sleep need as baseline + strain + debt − nap.
+- **Did not carry over:** our constants. As shipped, recovery was 11.9 points off, sleep performance 4.3 and day strain 1.48.
+  Refitted to them: 9.8, 2.1 and 1.43.
+- **Their recovery formula works here.** With their constants, fitted on them alone, it lands 3.2 points from WHOOP on 21 of our
+  nights (16 within 3), against 7.6 for ours (7 within 3). On the 9 nights ours had not seen: 3.1 against 12.1. It compares HRV with
+  the medians of the last 7 and 30 nights and adds HRV variability; it does not use resting HR.
+
+Reproduce with [`re/second_wearer.py`](re/second_wearer.py). Two wearers, one direction: neither formula is settled.
+
 ### Sync and protocol
 
 | | NOOP today | This repository | Evidence |
 |---|---|---|---|
-| **Newest-page clock** in GET_DATA_RANGE | timestamp scan, not fed to 5/MG sync | read field-exact at body offset 57 | 589 replies, 21 sessions ([§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk)); [PR #2824](https://github.com/ryanbr/noop/pull/2824) |
-| **History auto-continue** | keeps going at 0 pages behind | stops, because backlog = write − trim | [§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk); [PR #2823](https://github.com/ryanbr/noop/pull/2823) |
-| **Command table** | 80 commands | 87, including the new clock pair 146/147 and 155–159 (certificate transfer, `LOCK_DEVICE`), plus events 109 and 123 | the official app 5.473.0 and 5.475.0; [PR #2828](https://github.com/ryanbr/noop/pull/2828) |
+| **Newest-page clock** in GET_DATA_RANGE | timestamp scan, not fed to 5/MG sync | read field-exact at body offset 57 | 589 replies, 21 sessions ([§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk)); [PR #2824](https://github.com/ryanbr/noop/pull/2824), closed unmerged |
+| **History auto-continue** | keeps going at 0 pages behind | stops, because backlog = write − trim | [§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk); [PR #2823](https://github.com/ryanbr/noop/pull/2823), closed unmerged |
+| **Command table** | 80 commands | 87, including the new clock pair 146/147 and 155–159 (certificate transfer, `LOCK_DEVICE`), plus events 109 and 123 | the official app 5.473.0 and 5.475.0; [PR #2828](https://github.com/ryanbr/noop/pull/2828), closed unmerged |
 | **Re-reading a night after WHOOP's app synced it** | not possible: a trimmed night is gone for every client | an older acknowledgement during a transfer moves trim back; re-read completely in 4 short spans and spans of 9 and 20 days, at 120–133× realtime, trim restored | [§17](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap); [guide](re/REREAD_HISTORY.md) |
 | **R26 heart rate** | none | autocorrelation with an acceptance filter: 1.85 bpm on 862 of 2,585 bursts asleep, against 6.84 for a shuffled control | [§16](FINDINGS.md#16-r26-heart-rate-fails-awake-cause-and-quality-filter-own-strap) |
 | **Where the scores come from** | — | proven computed on WHOOP's servers: no formula in the app | [§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk) |
@@ -157,7 +171,7 @@ one stops holding. Every analysis script is listed in [re/README.md](re/README.m
 | **Metrics** (SpO₂, HRV, sleep, breathing, temperature, R26 HR) | `spo2_percent` from R18 byte 82 and `spo2_windows()` for one value per overnight measurement window; `rmssd_ms()` on R18 R-R; `sleep_periods()` (onset/offset, HR min/mean), `respiratory_rate()` from R-R (14.1 breaths/min on the captured night), `skin_temp_baseline()` (nightly mean/min/max, deviation), `hr_from_r26()` (1.85 bpm vs R18 on accepted bursts, asleep; §16). SpO₂, HRV, breathing, skin temperature, sleep onset and wake meet the bar fixed in advance against WHOOP on 31 nights ([status](#status-settled-did-not-hold-still-open)). In Python (`whoop5.experimental`, stdlib only), Swift and Kotlin (`Whoop5Experimental`); the three agree on the captured night to the last bit except trigonometry rounding in the last digit; see [§15](FINDINGS.md#15-metrics-sleep-periods-breathing-skin-temperature-r26-heart-rate-corpus). |
 | **Record decoders** | Live HR + R-R (packet 40), R18 biometric summary, R20 optical blocks, R21 six-axis IMU, R22 v9 channels, R26 compact optical, R16/R17 MG ECG, IMU streams 51/52, events with payloads, console log text, history metadata. Unknown layouts are preserved raw, never dropped. |
 | **Sync support** | Field-exact `GET_DATA_RANGE` (page backlog and newest-page clock) and the `HISTORICAL_DATA_RESULT` ACK built from the verbatim HISTORY_END token. |
-| **Safety list** | The commands that can brick, wipe or lock a strap are flagged `destructive` in the schema and exposed in both languages. |
+| **Safety list** | The commands that can brick, wipe or lock a strap are flagged `destructive` in the schema, which every language exposes. |
 | **Three languages, one truth** | Python (stdlib only), a Swift package and a Kotlin/JVM library. Parity is enforced by golden vectors in CI for all three; Python and Swift also agree on 30,559 real 5/MG frames (190,883 field checks). |
 | **Tested on real data** | An opt-in regression runs every decoder over a 31,489-frame 5/MG corpus rebuilt from public sources (`re/`). |
 | **New research** | R-R is in **milliseconds**, not 1/1024 s ([§8](FINDINGS.md#8-r-r-intervals-are-in-milliseconds-corpus)); heart rate from raw R26 and R20 optical data ([§11](FINDINGS.md#11-r26-compact-optical-corpus), [§4](FINDINGS.md#4-r20-optical-the-pulse-channels-corpus)); the official app's sync cadence and feature-flag values ([§10](FINDINGS.md#10-what-the-official-app-sends-corpus)); overnight **SpO₂** decoded from R18 byte 82 ([§13](FINDINGS.md#13-spo-in-r18-byte-82-corpus)). |
@@ -168,7 +182,8 @@ one stops holding. Every analysis script is listed in [re/README.md](re/README.m
 protocol/                 whoop5_protocol.json: the single source of truth (edit only this)
 python/whoop5/            reference decoder (framing, decode, synthetic frames)
 python/tests/             unit tests, including real frames from 5/MG straps
-Packages/Whoop5Protocol/  Swift package + whoop5-decode CLI
+Package.swift             Swift package manifest
+Packages/Whoop5Protocol/  Swift sources, tests and the whoop5-decode CLI
 kotlin/                   Kotlin/JVM library (no Android dependency), for Android apps such as NOOP's
 fixtures/golden.json      cross-language parity vectors (generated)
 re/                       reverse-engineering analyses and their results
@@ -182,7 +197,8 @@ FINDINGS.md               the protocol write-up and evidence
 **Python**
 
 ```bash
-cd python && python3 -m unittest discover -s tests
+pip install "git+https://github.com/LeonardSEO/wearable5.0#subdirectory=python"
+cd python && python3 -m unittest discover -s tests   # from a checkout
 ```
 
 ```python
@@ -201,7 +217,12 @@ from whoop5.experimental import sleep_periods, respiratory_rate, skin_temp_basel
 nights = sleep_periods(r18_records)                      # [{"onset_unix", "offset_unix", "hr_min", "hr_mean", ...}]
 ```
 
-**Swift** (add `Packages/Whoop5Protocol` as a local or remote package)
+**Swift** (the package manifest is at the repository root)
+
+```swift
+.package(url: "https://github.com/LeonardSEO/wearable5.0", branch: "main")
+// target dependency: .product(name: "Whoop5Protocol", package: "wearable5.0")
+```
 
 ```swift
 import Whoop5Protocol
@@ -217,10 +238,18 @@ for frame in reassembler.feed(notificationBytes) {
 ```
 
 ```bash
-cd Packages/Whoop5Protocol
 swift test                                                # requires Xcode (XCTest)
-swift run whoop5-decode --parity ../../fixtures/golden.json   # works with Command Line Tools only
+swift run whoop5-decode --parity fixtures/golden.json   # works with Command Line Tools only
 swift run whoop5-decode aa0108000001e67123019101363e5c8d
+```
+
+**Kotlin** (not published to a repository; use the checkout as a composite build)
+
+```kotlin
+// settings.gradle.kts
+includeBuild("../wearable5.0/kotlin")
+// build.gradle.kts
+dependencies { implementation("io.github.leonardseo:whoop5-protocol") }
 ```
 
 **Changing the protocol:** edit `protocol/whoop5_protocol.json`, run `scripts/sync-schema.sh`,
@@ -250,7 +279,8 @@ otherwise; the last column names the scope still to cover. Item numbers stay sta
 Settled earlier and listed under [Evidence levels for the protocol](#evidence-levels-for-the-protocol): R-R in milliseconds (§8), the GET_DATA_RANGE
 newest-page clock (§3), and that WHOOP computes its scores on its servers (§3). The score model itself is Measured, out-of-sample
 and closer to WHOOP than NOOP on the mean of every score ([above](#what-noop-does-today-and-what-this-repository-adds)). It now has
-27 to 31 nights, but frozen recovery holds on 1 of 9 unseen nights, so no formula is settled.
+27 to 31 nights, but frozen recovery holds on 1 of 9 unseen nights and its constants did not carry over to a second wearer, so no
+formula is settled.
 
 ### Tested, did not hold
 
@@ -290,7 +320,7 @@ and closer to WHOOP than NOOP on the mean of every score ([above](#what-noop-doe
 |---|---|---|
 | Which debt factor applies, 1/2 or 9/14 | Shortfall and cap exact on every night; REM, stage shares, strain and earlier debt do not separate the two | More nights where the factor changes |
 | Stress from heart rate | Not attempted standalone; WHOOP's sleep stress is in the app only | Owner-logged stress minutes as labels |
-| The 27-night bar for a score model | 18–22 nights now, all out-of-sample | More nights |
+| The 27-night bar for a score model | Reached: 27 to 31 nights. No formula passes on nights it had not seen, or on a second wearer with the same constants | A frozen formula that holds on both |
 
 ### Evidence levels for the protocol
 
@@ -362,7 +392,7 @@ Python, derives HRV from R26).
 
 NOOP is what this project is for. [NOOP_HANDOFF.md](NOOP_HANDOFF.md) lists each change NOOP can take: the score formulas with their
 head-to-head against NOOP's own scorers, the protocol fixes, and the metrics on 31 paired nights. Each row says what to change, the
-evidence, where it goes in NOOP, and the open PR if there is one.
+evidence, and where it goes in NOOP. The ten pull requests opened from here were closed unmerged on 20 November; none is open.
 
 ## Contributing data
 
@@ -375,8 +405,8 @@ python3 re/prepare_donation.py rejected_history.jsonl noop-strap-log-*.txt my_wh
 
 It accepts NOOP's raw history archive (`rejected_history.jsonl`), NOOP strap logs and captures, an
 iOS `.pklg` or Android `btsnoop_hci.log`, and the WHOOP data export (zip or folder). It keeps only
-CRC-valid 5/MG frames, removes identity-bearing frames (hello replies, advertising name, battery-pack
-info, serial or MAC patterns), drops the journal and every notes column of the export, and writes
+CRC-valid 5/MG frames of listed types (records, live heart rate, history, events, selected commands), so names,
+serials, battery-pack traffic and firmware console text stay out. It drops the journal and every notes column of the export, and writes
 `my-donation.zip` with a `MANIFEST.json` that lists what was kept and removed. Check the zip, then
 share it in an issue.
 
@@ -401,6 +431,7 @@ This work stands on the community's protocol research. With thanks to:
 - [OpenStrap/protocol](https://github.com/OpenStrap/protocol) and
   [Johga's Gadgetbridge branch](https://codeberg.org/Johga/Gadgetbridgefork/src/branch/whoop).
 - tazjin, [Gadgetbridge #5731](https://codeberg.org/Freeyourgadget/Gadgetbridge/issues/5731).
+- [majcheradam](https://github.com/majcheradam/whoop-formulas), for testing the score formulas on a second wearer.
 - [johnmiddleton12/wearable](https://github.com/johnmiddleton12/wearable), whose WHOOP 4.0 method this
   repository follows.
 

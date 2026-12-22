@@ -33,20 +33,25 @@ How it was run, so it can be checked:
 
 ## Score changes NOOP can make
 
-Formulas and constants are in `re/score_formulas.py` and [re/SCORE_MODELS.md](re/SCORE_MODELS.md). Constants marked personal belong to
-this wearer; NOOP fills those slots from its own per-user baselines. The structure and the other constants carry over.
+Formulas and constants are in `re/score_formulas.py` and [re/SCORE_MODELS.md](re/SCORE_MODELS.md). **Take the structure, not the
+constants.** A second wearer ran them on 660 cycles ([issue #1](https://github.com/LeonardSEO/wearable5.0/issues/1)): the zone edges of S1 and the sleep-need structure of S2 carried
+over, the constants of S3, S4 and S5 did not (sleep performance 4.3 points off as shipped and 2.1 after a refit, recovery 11.9 and 9.8,
+day strain 1.48 and 1.43). NOOP needs to fit them per user or on more wearers. The formulas are fits, so clamp what they return, as
+`re/score_formulas.py` does: S3 falls below 0 under about a third of the sleep need, and S5 passes 21 on long hard days.
 
 | # | Change in NOOP | Evidence | Where in NOOP |
 |---|---|---|---|
 | S1 | Zones on heart-rate reserve: 40/60/70/80/90 % of (max HR − resting HR) above resting HR, with time below 40 % as zone 0 | 3.6 % of workout time misplaced against NOOP's 62.1 % on 21 workouts the rule had not seen; 86.7–100 % of seconds in WHOOP's zone per workout, so the frozen 99 % per-workout bar holds on 4 of 21 | `HRZones.swift` (`zoneEdges` are % of max HR from 50 %) |
-| S2 | Sleep need = baseline + debt + recent-strain need − nap asleep. Debt = min(7668000 ms, f × (need − asleep)) of the last scored main sleep, f = 1/2 or 9/14; a nap or a day without a sleep record leaves it unchanged. Recent-strain need = 25995.16 s^0.72809 e^(0.16742 s) ms for day strain s. Baseline is personal | 9.3 min off WHOOP's total against 15.6. Shortfall, cap and nap credit exact on every night (`re/verify_findings.py`); which factor applies is open | `SleepDebt.swift` (fixed 8 h, 55 % carry), `Rest.personalizedNeedHours` |
+| S2 | Sleep need = baseline + debt + recent-strain need − nap asleep. Debt = min(7668000 ms, f × (need − asleep)) of the last scored main sleep, f = 1/2 or 9/14; a nap or a day without a sleep record leaves it unchanged. Recent-strain need = 25995.16 s^0.72809 e^(0.16742 s) ms for day strain s. Baseline is personal | 9.3 min off WHOOP's total against 15.6. Shortfall, cap and nap credit exact on every night (`re/verify_findings.py`); which factor applies is open; "9/14 when the last sleep performance was above 74 %", found by the second wearer, is right on 18 of our 22 deciding nights, against 15 for a REM threshold | `SleepDebt.swift` (fixed 8 h, 55 % carry), `Rest.personalizedNeedHours` |
 | S3 | Sleep performance = 94.82 − 4.679 x^−2.884 + 0.2359 (consistency − 80), x = asleep / need | 1.8 points off against Rest's 10.6; leave-one-out on WHOOP's own need 25 of 31 nights within 2; frozen, 14 of 17 unseen nights within 2 | `AnalyticsEngine.Rest.composite` |
-| S4 | Recovery = 100 / (1 + e^−z), z = 1.579 + 2.455 ln(HRV / B) + 0.200 (SP − mean SP)/10 − 0.115 (RHR − 60), B a shrunken running mean of ln HRV. The HRV prior and the resting-HR reference of 60 are personal | 7.4 points off against Charge's 9.4 on 27 nights, but 5 within 3 against Charge's 7. After the freeze, on 9 nights it had not seen: 1 of 9 within 3, eight of nine high, the last five by 9 to 22: a term is still missing. | `RecoveryScorer.recovery` |
+| S4 | **Use the structure in [whoop-formulas](https://github.com/majcheradam/whoop-formulas) (MIT) instead of ours: 3.2 points off on 21 nights here, on a second wearer it was never fitted to.** It compares HRV with the medians of the last 7 and 30 nights and adds HRV variability, sleep performance and consistency; it needs no resting HR. Ours, for reference: recovery = 100 / (1 + e^−z), z = 1.579 + 2.455 ln(HRV / B) + 0.200 (SP − mean SP)/10 − 0.115 (RHR − 60), B a shrunken running mean of ln HRV. The HRV prior and the resting-HR reference of 60 are personal | Theirs, with constants fitted only on the other wearer: 3.2 points off on 21 of our nights, 16 within 3; 3.1 on the 9 nights ours had not seen (`re/second_wearer.py`). Ours on the same nights, given the same WHOOP inputs: 7.6 and 12.1. Two wearers so far. Ours against NOOP: 7.4 points off against Charge's 9.4 on 27 nights, but 5 within 3 against Charge's 7. After the freeze, on 9 nights it had not seen: 1 of 9 within 3, eight of nine high, the last five by 9 to 22: a term is still missing. | `RecoveryScorer.recovery` |
 | S5 | Day strain = 0.781 L^0.4086, L = Σ over minutes with mean HR ≥ 94 of e^(0.065 (HR − 100)) | 0.74 off against Effort's 2.37 on 30 cycles; 0.47 against 2.13 on the 21 cycles without skiing or weightlifting. The largest misses (up to 1.8) are on muscular days | `StrainScorer.strain` |
 
 ## Protocol: ready now
 
-| # | Change in NOOP | Evidence | Where in NOOP | PR |
+The pull requests below were closed unmerged on 20 November; their branches still show the change.
+
+| # | Change in NOOP | Evidence | Where in NOOP | Closed PR |
 |---|---|---|---|---|
 | 1 | Pass `feedsSync: true` for 5/MG, reading the newest-page clock at body offset 57 | 589 replies from 21 sessions, FINDINGS §3 | `Strand/BLE/BLEManager.swift`, `handleDataRangeResponse` | [#2824](https://github.com/ryanbr/noop/pull/2824) |
 | 2 | Stop the history auto-continue at 0 pages behind | backlog = write − trim, FINDINGS §3 | `Strand/BLE/BLEManager.swift` | [#2823](https://github.com/ryanbr/noop/pull/2823) |

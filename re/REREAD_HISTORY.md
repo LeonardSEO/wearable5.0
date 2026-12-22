@@ -58,15 +58,28 @@ Run through `open`, because the app is what macOS gives Bluetooth permission to:
 ```bash
 open -W --stdout run.log --stderr run.log --env PYTHONPATH="$PWD/.venv/lib/python3.14/site-packages" \
   ~/whoop-tools/WhoopProbe.app --args "$PWD/re/probe_read_pointer.py" fetch \
-  --span "2026-01-10 23:00" "2026-01-11 07:00" --restore 2654:7 --out my-data
+  --span "2026-01-10 23:00" "2026-01-11 07:00" --restore saved --out my-data
 ```
 
-`--restore PAGE:WRAP` belongs on the last span only. Take trim and wrap from the `range:` line of your first run
-(`probe_read_pointer.py range`), and read `run.log` for the result. Frames go to `my-data/frames.jsonl`, which
+Before it moves trim, `fetch` stores where trim was in `my-data/trim_before.json`; `--restore saved` puts it back and checks it.
+Use it on the last span of a batch into the same folder. **Never copy a page number from someone else or from an earlier session:**
+a page ahead of your trim makes the official app miss records. Read `run.log` for the result. Frames go to `my-data/frames.jsonl`, which
 `validate_own_strap.py` reads along with your WHOOP export.
 
 Pairing the Mac takes the bond from the phone, so re-pair in the WHOOP app afterwards. Because the ring keeps about 3
 weeks, you can sleep and sync normally and do this once for a whole batch of nights.
+
+The link drops on long spans. `re/refetch.sh` relaunches until the span is complete:
+
+```bash
+re/refetch.sh ~/whoop-tools/WhoopProbe.app "$PWD/.venv/lib/python3.14/site-packages" my-data "2026-01-10 23:00" "2026-01-11 07:00"
+```
+
+It resumes only after it has moved trim into the span, restores trim at the end, and exits 0 only when it saw trim back in place
+(last argument `none` to leave trim for a next span). `--resume` is refused when trim lies outside the span, because an
+acknowledgement there would skip records the official app still needs. The refusal and the restore
+check were added on 22 December and are tested against a simulated strap only, not yet on a real one. If it fails after moving trim, run `backfill --undo saved`
+with the same `--out`.
 
 ## Sending older nights to the official app
 
@@ -79,7 +92,7 @@ open -W --stdout run.log --stderr run.log --env PYTHONPATH="$PWD/.venv/lib/pytho
   ~/whoop-tools/WhoopProbe.app --args "$PWD/re/probe_read_pointer.py" backfill --start "2026-01-09 22:00" --out my-data
 ```
 
-That only reports the page. Add `--apply` to move trim, and `--undo PAGE:WRAP` to put it back before the app syncs.
+That only reports the page. Add `--apply` to move trim, and `--undo PAGE:WRAP` (printed by the run) to put it back before the app syncs.
 
 ## Costs seen so far
 

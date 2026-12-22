@@ -1,6 +1,6 @@
 # WHOOP 5.0 / MG BLE protocol — findings
 
-_Last updated 2026-11-20._ Independent interoperability research; not affiliated with WHOOP, Inc.
+_Last updated 2026-12-22._ Independent interoperability research; not affiliated with WHOOP, Inc.
 Every claim carries an evidence tier (defined in `protocol/whoop5_protocol.json`):
 **own strap** (one owner's strap against that owner's WHOOP export), **corpus** (real 5/MG frames other
 owners published), **apk** (static analysis of the official Android app 5.473.0 and 5.475.0, facts only),
@@ -49,7 +49,7 @@ exist but the bar fixed in advance (`CRITERIA` in `re/validate_own_strap.py`, 5 
 | **Resting heart rate** | Failed | 4.7 bpm too low, r = 0.82, 31 nights, bar is 3. Nearly all of it is a constant offset (SD 1.4): 1.1 bpm after the shift (lead), §18 | own strap |
 | **WHOOP's heart-rate zones: 40/60/70/80/90 % of heart rate reserve** | Failed | 99.3 % of seconds on the 2 workouts the rule was chosen on. On 21 later workouts the frozen 99 % bar holds on 4; 3.6 % of time in another zone on average, worst 13.3 %. NOOP's zones misplace 62.1 % of the same time, §18 | own strap + official API |
 | **Sleep need, sleep debt and nap credit rules** | Measured | shortfall, cap and nap credit exact on 31 of 31 nights; debt is 1/2 or 9/14 of the shortfall and which one applies is open, §18 | official API |
-| **WHOOP's recovery, strain and sleep performance formulas** | Measured | out-of-sample on 27–31 nights: recovery 7.4 points (5 of 27 within 3; NOOP 9.4 with 7 within 3), sleep performance 1.8 (NOOP 10.6), day strain 0.74 (NOOP 2.37). Frozen REC-L on unseen nights: 1 of 9 within 3, §18 | own strap + official API |
+| **WHOOP's recovery, strain and sleep performance formulas** | Measured | out-of-sample on 27–31 nights: recovery 7.4 points (5 of 27 within 3; NOOP 9.4 with 7 within 3), sleep performance 1.8 (NOOP 10.6), day strain 0.74 (NOOP 2.37). Frozen REC-L on unseen nights: 1 of 9 within 3. A second wearer's recovery formula, with constants never fitted here: 3.2 points on 21 nights, 16 within 3, §18 | own strap + official API |
 | Sleep stages | Open | not attempted; the export holds per-stage minutes | |
 | R21 gyro scale, R22 v9 channels, R26 sample units | Open | README D9, H5 | |
 
@@ -507,6 +507,15 @@ consistency and maximum HR where it needs them. Each side uses its own sleep-nee
 | Workout zones, 21 workouts after the rule was frozen | 62.1 % of the time in another zone | 3.6 % |
 
 <a id="19-command-request-bodies-from-the-official-app-apk-new"></a>
+
+### A second wearer, both ways
+
+[issue #1](https://github.com/LeonardSEO/wearable5.0/issues/1) tested our formulas on 660 cycles of another wearer. The zone edges and the sleep-need structure held; the constants of recovery,
+sleep performance and day strain did not. Their recovery formula ([whoop-formulas](https://github.com/majcheradam/whoop-formulas)), with constants fitted on them alone, was then run here on
+nights it had never seen: 3.2 points off WHOOP on 21 nights (16 within 3), against 7.6 for REC-L (7 within 3) and 17.1 for this wearer's
+own running mean. On the 9 nights after REC-L was frozen: 3.1 against 12.1. Both sides got WHOOP's HRV, sleep performance and
+consistency; REC-L also got WHOOP's resting HR. Verdict: Measured on two wearers. Reproduce with `re/second_wearer.py`; tables in
+`re/SCORE_MODELS.md`.
 
 ## 19. Command request bodies from the official app (APK)
 

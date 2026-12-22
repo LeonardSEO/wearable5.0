@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "whoop5"
 version = "0.1.0"
 description = "Reference decoder for the WHOOP 5.0 / MG Bluetooth LE protocol"
-readme = "../README.md"
+readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"
 dependencies = []
