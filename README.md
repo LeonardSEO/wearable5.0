@@ -1,74 +1,91 @@
-<h1 align="center">wearable5.0</h1>
+# wearable5.0 · WHOOP 5.0 & MG raw data and score formulas
 
-<p align="center">
-  <b>A reverse-engineered scoring model and an open, tested protocol library for the WHOOP&nbsp;5.0&nbsp;/&nbsp;MG band.</b><br>
-  Recovery, sleep, strain and workout zones closer to WHOOP than NOOP today, from your own strap over Bluetooth LE.
-</p>
+**Already synced with the WHOOP app?** On one WHOOP 5.0 we read back **20 days of raw data** after sync.
+Pair those records with your official scores to see how closely you can reproduce Recovery, Strain and Sleep Performance on your own data.
 
 <p align="center">
   <img alt="Device" src="https://img.shields.io/badge/device-WHOOP%205.0%20%2F%20MG-222">
   <img alt="Python" src="https://img.shields.io/badge/python-3.9%2B%20%C2%B7%20stdlib%20only-3776AB">
   <img alt="Swift" src="https://img.shields.io/badge/swift-5.9%2B%20%C2%B7%20no%20CoreBluetooth-F05138">
+  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-JVM-7F52FF">
   <img alt="License" src="https://img.shields.io/badge/license-MITNC--1.0-green">
   <img alt="Status" src="https://img.shields.io/badge/status-research%20preview-orange">
 </p>
 
----
-
-`wearable5.0` does three things for the WHOOP 5.0 / MG band, and all of them exist to make
-[NOOP](https://github.com/ryanbr/noop) better:
-
-1. **A reverse-engineered scoring model.** WHOOP computes Recovery, Sleep performance, sleep need and Day Strain on its servers,
-   so there is no formula in the app to read. This repository rebuilt them from WHOOP's own input/output pairs. On the same nights,
-   cycles and workouts, it lands closer to WHOOP than NOOP's own scorers on every score. The strain part of sleep need is solved:
-   one formula gives WHOOP's value to within 1.1 ms on 30 of 30 nights. Recovery needs ten earlier nights before it works, and its
-   formula comes from a second wearer ([below](#a-second-wearer)). One command reproduces the comparison.
-2. **An open, tested protocol library.** One canonical, versioned description of the 5/MG wire protocol, with matching decoders in
-   Python, Swift and Kotlin that are tested against each other and against frames from real straps. It is the 5/MG counterpart of
-   [johnmiddleton12/wearable](https://github.com/johnmiddleton12/wearable) (WHOOP 4.0).
-3. **The WHOOP app and the raw data from the same night.** A strap hands each night to whichever client takes it first, so until
-   now a wearer had to choose. This repository found how to make the strap serve a night again after WHOOP's app has synced it,
-   at about 120× realtime ([below](#the-whoop-app-and-the-raw-data-from-the-same-night)). Every comparison with WHOOP here rests on it.
+| I want to… | Start here |
+|---|---|
+| Read WHOOP history after sync | [Re-read guide](re/REREAD_HISTORY.md) · [What worked over 20 days](#the-whoop-app-and-the-raw-data-from-the-same-night) |
+| Understand how WHOOP scores work | [Try a formula](#how-much-sleep-does-strain-add) · [Test results from a second wearer](#a-second-wearer) |
+| Build a WHOOP app or data pipeline | [Python, Swift and Kotlin decoders](#getting-started) · [Bluetooth LE protocol](protocol/whoop5_protocol.json) |
+| Compare results with WHOOP and NOOP | [Benchmarks](#at-a-glance) · [Reproduce the comparison](#reproduce-it) · [NOOP integration](NOOP_HANDOFF.md) |
 
 > [!IMPORTANT]
-> Independent interoperability research. **Not affiliated with WHOOP, Inc.** Not a medical device.
-> This library parses and builds bytes; it never connects to a device by itself. See
-> [DISCLAIMER.md](DISCLAIMER.md).
+> Independent research, unaffiliated with WHOOP, Inc. This is a developer toolkit, not a medical device.
+> The decoder libraries work offline. The separate history tools connect over Bluetooth and change the strap's sync position.
+> Read the [re-read guide](re/REREAD_HISTORY.md) and [disclaimer](DISCLAIMER.md) before using them on your own strap.
 
-## At a glance
+## Read raw WHOOP data after the app has synced
 
-<p align="center">
-  <img src="docs/headtohead.svg" width="820" alt="How far each score lands from WHOOP, which is the zero line, as a percentage of each score's scale. Recovery after ten nights: this repository 3.4 %, NOOP 8.8 %. Sleep performance: 1.6 % against 10.6 %. Day strain: 0.9 % against 11.3 %. Sleep need: 0.5 % against 2.7 %. Workout zones: 3.6 % against 62.1 %.">
-</p>
+The 20-day transfer returned **1,778,209 records** on firmware 50.44.1.0. We restored the original sync position afterwards.
+At normal recording rates the strap held about three weeks. Raw capture fills that space much faster. Once the strap overwrites a page, this method cannot retrieve it.
 
-Scope, stated plainly: one WHOOP 5.0 wearer; 27 to 31 nights, 30 cycles and 23 workouts (strap data re-read through 4 December) with WHOOP's scores from the official
-developer API; NOOP `main` at `2a1de760`. NOOP's code runs unchanged. Sleep score and day strain are leave-one-out with the fitted
-constants refitted per fold, recovery uses constants that never saw this wearer, and the zone rule was frozen first. The form of the
-strain formula was chosen on these cycles. The baseline and debt
-switch of sleep need were found on these nights. Full method and every
-caveat: [NOOP_HANDOFF.md](NOOP_HANDOFF.md).
+### The WHOOP app and the raw data from the same night
 
-## What NOOP does today, and what this repository adds
+After the app acknowledges a record, the strap marks it as read. A normal sync skips it.
+The [re-read tool](re/REREAD_HISTORY.md) temporarily moves that marker back so the strap sends the records again.
+Use the guide's `--restore saved` option and verify that the marker returns to its original position.
+[See the transfer logs and firmware differences](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap).
 
-NOOP descriptions are read from its source at `2a1de760`. Each row links to the code that computes our side.
+<details>
+<summary>How the transfer works and what we tested</summary>
 
-### Scores
+- **The trigger.** During a history transfer, after the first HISTORY_END, a `HISTORICAL_DATA_RESULT` (23) that acknowledges an
+  **older** page sets trim back to that page, and the strap serves from there. Outside a transfer the same frame does nothing. The
+  firmware's own log confirms the position format, page u32 plus wrap count u32.
+- **What it gives.** Four separate spans of 6 to 8 hours across the ring re-read completely, at about 120× realtime: a night takes
+  3 to 4 minutes. Longer runs read 9 days and then 20 days (1,778,209 records) in one go. The ring holds about 3 weeks at the normal rate of 245 pages an hour, so a wearer can sleep, let WHOOP's app sync,
+  and fetch the raw nights later in one batch.
+- **After the transfer.** A final acknowledgement puts trim back where it was, and the app syncs on from there. After one run
+  that left trim moved, the strap re-sent those pages to the app; WHOOP's API shows the day was not rescored.
+- **Scope.** One strap, firmware 50.43.2.0 and 50.44.1.0. On 50.44.1.0 the strap moves trim but serves nothing in that transfer; a
+  second transfer without a new seek serves from the moved trim (20 days, 1,778,209 records, about 133× realtime, trim restored).
+  `FORCE_TRIM` (25) is not needed and was never sent. Whether WHOOP scores older pages it
+  has never seen, when they are sent later, is not tested.
 
-| | NOOP today | This repository | Mean off WHOOP, NOOP → ours |
-|---|---|---|---|
-| **Recovery** | Charge: logistic (k = 1.6) over weighted z-scores: HRV 0.55, resting HR 0.20, sleep 0.15, respiration 0.05, skin temperature 0.05 | HRV against its own 7- and 30-night medians and spread, plus the sleep score ([`recovery`](re/score_formulas.py), from [whoop-formulas](https://github.com/majcheradam/whoop-formulas)) | 8.8 → **3.4** points on the 21 nights with ten or more before them, no constant fitted on this wearer. Counting earlier nights too (27): 9.4 → 6.4, worst miss 48 |
-| **Sleep performance** | Rest: 0.50 duration against need + 0.20 efficiency + 0.20 deep and REM share + 0.10 consistency | A power of asleep/need plus consistency ([`sleep_performance`](re/score_formulas.py)) | 10.6 → **1.6** points |
-| **Sleep need** | 8 h (raised for long sleepers) plus 55 % of unmet need carried forward | Baseline + debt + strain need − nap. Strain need is a logistic, exact to about 1 ms; debt is 1/2 or 9/14 of the last scored shortfall, capped at 7,668,000 ms ([`debt_ms`, `strain_need_ms`](re/score_formulas.py)) | 15.6 → **2.9** min |
-| **Day strain** | Edwards TRIMP on 50–90 % HRR zones, then 100 · ln(TRIMP + 1) / ln 7201 | Exponential load on heart-rate reserve, plus muscular load for lifting and skiing sessions over 12 minutes ([`day_strain`](re/score_formulas.py)) | 2.37 → **0.19**; 2.13 → **0.12** without skiing or weightlifting |
-| **Workout zones** | 50/60/70/80/90 % of maximum HR | 40/60/70/80/90 % of heart-rate reserve, frozen before the workouts it was tested on ([ZR-1, `re/hrr_zones.py`](re/hrr_zones.py)) | 62.1 % → **3.6 %** of workout time in another zone (21 workouts); the frozen 99 % per-workout bar holds on 4 of 21 |
+Client: [`re/probe_read_pointer.py`](re/probe_read_pointer.py) (`fetch --span … --restore saved`). Step-by-step guide and costs:
+[re/REREAD_HISTORY.md](re/REREAD_HISTORY.md).
 
-Rules and constants, with what was tried and ruled out: [re/SCORE_MODELS.md](re/SCORE_MODELS.md). Evidence:
-[FINDINGS §18](FINDINGS.md#18-our-values-and-whoops-scores-on-the-same-nights-own-strap--official-api). What NOOP would change, file by
-file: [NOOP_HANDOFF.md](NOOP_HANDOFF.md#score-changes-noop-can-make).
+</details>
+
+## Rebuild WHOOP scores with your own data
+
+WHOOP computes its scores on its servers. These Python models estimate them from measurements and score pairs.
+You can try the math without a strap, then compare the results with your own [official API data](re/whoop_api_fetch.py).
+The [model notes](re/SCORE_MODELS.md) explain which inputs and constants depend on the wearer.
+
+### How much sleep does strain add?
+
+A Day Strain of **17** adds **51 minutes** to Sleep Need in this model. Try another value from 0 to 21.
+Run this from the repository root with Python 3.9 or later. No packages, account or Bluetooth connection required.
+
+```bash
+python3 - <<'PYTHON'
+import sys
+sys.path.insert(0, "re")
+from score_formulas import strain_need_ms
+
+for strain in (10, 17, 20):
+    print(f"Day Strain {strain} adds {strain_need_ms(strain) / 60_000:.1f} minutes")
+PYTHON
+```
+
+The [formula](re/score_formulas.py) matched the **strain component alone** within 1.1 milliseconds on all 30 nights
+from one wearer using full-precision API values. Rounded exports lose that precision. Total Sleep Need also includes
+a personal baseline, sleep debt and credit for naps.
 
 ### A second wearer
 
-A second WHOOP wearer tested these formulas on 660 cycles of their own ([issue #1](https://github.com/LeonardSEO/wearable5.0/issues/1)) and published [whoop-formulas](https://github.com/majcheradam/whoop-formulas) (MIT).
+[majcheradam](https://github.com/majcheradam) tested an earlier version of these formulas on a dataset of **660 cycles and 387 workouts** ([issue #1](https://github.com/LeonardSEO/wearable5.0/issues/1)) and published [whoop-formulas](https://github.com/majcheradam/whoop-formulas) (MIT).
 
 - **Carried over to them:** the zone edges at 40/60/70/80/90 % of heart-rate reserve, and sleep need as baseline + strain + debt − nap.
 - **Did not carry over:** our constants. As shipped, recovery was 11.9 points off, sleep performance 4.3 and day strain 1.48.
@@ -78,55 +95,8 @@ A second WHOOP wearer tested these formulas on 660 cycles of their own ([issue #
 - **Their strain curve is the base of our day strain.** It leaves muscular load out, which this repository adds.
 - **Not tested on them yet:** the strain-need logistic, the debt switch and the muscular load.
 
-Reproduce with [`re/second_wearer.py`](re/second_wearer.py).
-
-### Sync and protocol
-
-| | NOOP today | This repository | Evidence |
-|---|---|---|---|
-| **Newest-page clock** in GET_DATA_RANGE | timestamp scan, not fed to 5/MG sync | read field-exact at body offset 57 | 589 replies, 21 sessions ([§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk)); [PR #2824](https://github.com/ryanbr/noop/pull/2824), closed unmerged |
-| **History auto-continue** | keeps going at 0 pages behind | stops, because backlog = write − trim | [§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk); [PR #2823](https://github.com/ryanbr/noop/pull/2823), closed unmerged |
-| **Command table** | 80 commands | 87, including the new clock pair 146/147 and 155–159 (certificate transfer, `LOCK_DEVICE`), plus events 109 and 123 | the official app 5.473.0 and 5.475.0; [PR #2828](https://github.com/ryanbr/noop/pull/2828), closed unmerged |
-| **Re-reading a night after WHOOP's app synced it** | not possible: a trimmed night is gone for every client | an older acknowledgement during a transfer moves trim back; re-read completely in 4 short spans and spans of 9 and 20 days, at 120–133× realtime, trim restored | [§17](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap); [guide](re/REREAD_HISTORY.md) |
-| **R26 heart rate** | none | autocorrelation with an acceptance filter: 1.85 bpm on 862 of 2,585 bursts asleep, against 6.84 for a shuffled control | [§16](FINDINGS.md#16-r26-heart-rate-fails-awake-cause-and-quality-filter-own-strap) |
-| **Where the scores come from** | — | proven computed on WHOOP's servers: no formula in the app | [§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk) |
-
-### The WHOOP app and the raw data from the same night
-
-A strap gives each record to the first client that acknowledges it, then trims it. Once WHOOP's app has synced a night, no other
-client can read that night, so a wearer had to choose between WHOOP's scores and the raw frames. The strap keeps trimmed pages
-on flash until the ring overwrites them, and it can be made to serve them again
-([§17](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap)):
-
-- **The trigger.** During a history transfer, after the first HISTORY_END, a `HISTORICAL_DATA_RESULT` (23) that acknowledges an
-  **older** page sets trim back to that page, and the strap serves from there. Outside a transfer the same frame does nothing. The
-  firmware's own log confirms the position format, page u32 plus wrap count u32.
-- **What it gives.** Four separate spans of 6 to 8 hours across the ring re-read completely, at about 120× realtime: a night takes
-  3 to 4 minutes. Longer runs read 9 days and then 20 days (1,778,209 records) in one go. The ring holds about 3 weeks at the normal rate of 245 pages an hour, so a wearer can sleep, let WHOOP's app sync,
-  and fetch the raw nights later in one batch.
-- **It leaves the app alone.** A final acknowledgement puts trim back where it was, and the app syncs on from there. After one run
-  that left trim moved, the strap re-sent those pages to the app; WHOOP's API shows the day was not rescored.
-- **Scope.** One strap, firmware 50.43.2.0 and 50.44.1.0. On 50.44.1.0 the strap moves trim but serves nothing in that transfer; a
-  second transfer without a new seek serves from the moved trim (20 days, 1,778,209 records, about 133× realtime, trim restored).
-  `FORCE_TRIM` (25) is not needed and was never sent. Whether WHOOP scores older pages it
-  has never seen, when they are sent later, is not tested.
-
-Client: [`re/probe_read_pointer.py`](re/probe_read_pointer.py) (`fetch --span … --restore PAGE:WRAP`). Step-by-step guide and costs:
-[re/REREAD_HISTORY.md](re/REREAD_HISTORY.md).
-
-### Metrics checked against WHOOP
-
-Thresholds fixed before the data ([`CRITERIA`](re/validate_own_strap.py)); 31 nights paired with WHOOP's values from its official API.
-
-| Metric | Mean off WHOOP | Verdict |
-|---|---|---|
-| SpO₂ (R18 byte 82) | 0.72 %, r = 0.81; byte 82 tracks WHOOP better than any other R18 byte | Proven |
-| HRV (RMSSD) | 1.69 ms, r = 0.91 | Proven |
-| Respiratory rate from R-R | 0.17 per min, r = 0.86 | Proven |
-| Skin temperature | 0.10 °C, r = 0.89 (29 nights) | Proven |
-| Sleep onset | 14.2 min median; a near-constant lag on 29 of 31 nights | Proven |
-| Wake time | 9.8 min median | Proven |
-| Resting HR | 4.7 bpm low, r = 0.82: almost all of it a constant offset | Failed at 3 bpm; the offset is a lead |
+The two datasets use different inputs, including Apple Watch heart rate outside workouts for the second wearer.
+Compare models within each dataset. To test their formulas on your own API snapshot, use [`re/second_wearer.py`](re/second_wearer.py).
 
 ## How the score model fits together
 
@@ -150,16 +120,90 @@ flowchart LR
 
 All of it is in [`re/score_formulas.py`](re/score_formulas.py), standard library only.
 
+## Build a WHOOP 5.0 or MG app
+
+The [versioned BLE schema](protocol/whoop5_protocol.json) defines the records that the Python, Swift and Kotlin decoders share.
+Use the [code examples](#getting-started) to turn Bluetooth notifications into heart rate, R-R intervals, SpO₂ and other measurements.
+The decoders share test vectors, and the Python corpus tests cover 31,489 frames. For WHOOP 4.0, see
+[johnmiddleton12/wearable](https://github.com/johnmiddleton12/wearable).
+
+## At a glance
+
+How close do the models get to WHOOP? On one wearer's data, they had lower mean error than
+[NOOP](https://github.com/ryanbr/noop) at `2a1de760` on all five measures. Both sides used WHOOP inputs such as
+nightly HRV and resting heart rate alongside strap data. Shorter bars mean closer agreement.
+
+<p align="center">
+  <img src="docs/headtohead.svg" width="820" alt="How far each score lands from WHOOP, which is the zero line, as a percentage of each score's scale. Recovery after ten nights: this repository 3.4 %, NOOP 8.8 %. Sleep performance: 1.6 % against 10.6 %. Day strain: 0.9 % against 11.3 %. Sleep need: 0.5 % against 2.7 %. Workout zones: 3.6 % against 62.1 %.">
+</p>
+
+Scope, stated plainly: one WHOOP 5.0 wearer; 27 to 31 nights, 30 cycles and 23 workouts (strap data re-read through 4 December) with WHOOP's scores from the official
+developer API; NOOP `main` at `2a1de760`. NOOP's code runs unchanged. Sleep score and day strain are leave-one-out with the fitted
+constants refitted per fold, recovery uses constants that never saw this wearer, and the zone rule was frozen first. The form of the
+strain formula was chosen on these cycles. The baseline and debt
+switch of sleep need were found on these nights. Full method and every
+caveat: [NOOP_HANDOFF.md](NOOP_HANDOFF.md).
+
+<a id="what-noop-does-today-and-what-this-repository-adds"></a>
+
+## WHOOP score and protocol comparison with NOOP
+
+NOOP descriptions are read from its source at `2a1de760`. Each row links to the code that computes our side.
+
+### Scores
+
+| | NOOP at `2a1de760` | This repository | Mean off WHOOP, NOOP → ours |
+|---|---|---|---|
+| **Recovery** | Charge: logistic (k = 1.6) over weighted z-scores: HRV 0.55, resting HR 0.20, sleep 0.15, respiration 0.05, skin temperature 0.05 | HRV against its own 7- and 30-night medians and spread, plus the sleep score ([`recovery`](re/score_formulas.py), from [whoop-formulas](https://github.com/majcheradam/whoop-formulas)) | 8.8 → **3.4** points on the 21 nights with ten or more before them, no constant fitted on this wearer. Counting earlier nights too (27): 9.4 → 6.4, worst miss 48 |
+| **Sleep performance** | Rest: 0.50 duration against need + 0.20 efficiency + 0.20 deep and REM share + 0.10 consistency | A power of asleep/need plus consistency ([`sleep_performance`](re/score_formulas.py)) | 10.6 → **1.6** points |
+| **Sleep need** | 8 h (raised for long sleepers) plus 55 % of unmet need carried forward | Baseline + debt + strain need − nap. Strain need is a logistic, exact to about 1 ms; debt is 1/2 or 9/14 of the last scored shortfall, capped at 7,668,000 ms ([`debt_ms`, `strain_need_ms`](re/score_formulas.py)) | 15.6 → **2.9** min |
+| **Day strain** | Edwards TRIMP on 50–90 % HRR zones, then 100 · ln(TRIMP + 1) / ln 7201 | Exponential load on heart-rate reserve, plus muscular load for lifting and skiing sessions over 12 minutes ([`day_strain`](re/score_formulas.py)) | 2.37 → **0.19**; 2.13 → **0.12** without skiing or weightlifting |
+| **Workout zones** | 50/60/70/80/90 % of maximum HR | 40/60/70/80/90 % of heart-rate reserve, frozen before the workouts it was tested on ([ZR-1, `re/hrr_zones.py`](re/hrr_zones.py)) | 62.1 % → **3.6 %** of workout time in another zone (21 workouts); the frozen 99 % per-workout bar holds on 4 of 21 |
+
+Rules and constants, with what was tried and ruled out: [re/SCORE_MODELS.md](re/SCORE_MODELS.md). Evidence:
+[FINDINGS §18](FINDINGS.md#18-our-values-and-whoops-scores-on-the-same-nights-own-strap--official-api). What NOOP would change, file by
+file: [NOOP_HANDOFF.md](NOOP_HANDOFF.md#score-changes-noop-can-make).
+
+### Sync and protocol
+
+| | NOOP at `2a1de760` | This repository | Evidence |
+|---|---|---|---|
+| **Newest-page clock** in GET_DATA_RANGE | timestamp scan, not fed to 5/MG sync | read field-exact at body offset 57 | 589 replies, 21 sessions ([§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk)); [PR #2824](https://github.com/ryanbr/noop/pull/2824), closed unmerged |
+| **History auto-continue** | keeps going at 0 pages behind | stops, because backlog = write − trim | [§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk); [PR #2823](https://github.com/ryanbr/noop/pull/2823), closed unmerged |
+| **Command table** | 80 commands | 87, including the new clock pair 146/147 and 155–159 (certificate transfer, `LOCK_DEVICE`), plus events 109 and 123 | the official app 5.473.0 and 5.475.0; [PR #2828](https://github.com/ryanbr/noop/pull/2828), closed unmerged |
+| **Re-reading a night after WHOOP's app synced it** | not possible: a trimmed night is gone for every client | an older acknowledgement during a transfer moves trim back; re-read completely in 4 short spans and spans of 9 and 20 days, at 120–133× realtime, trim restored | [§17](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap); [guide](re/REREAD_HISTORY.md) |
+| **R26 heart rate** | none | autocorrelation with an acceptance filter: 1.85 bpm on 862 of 2,585 bursts asleep, against 6.84 for a shuffled control | [§16](FINDINGS.md#16-r26-heart-rate-fails-awake-cause-and-quality-filter-own-strap) |
+| **Where the scores come from** | — | proven computed on WHOOP's servers: no formula in the app | [§3](FINDINGS.md#3-what-the-official-app-does-on-the-phone-apk) |
+
+### Metrics checked against WHOOP
+
+Thresholds fixed before the data ([`CRITERIA`](re/validate_own_strap.py)); 31 nights paired with WHOOP's values from its official API.
+
+| Metric | Mean off WHOOP | Verdict |
+|---|---|---|
+| SpO₂ (R18 byte 82) | 0.72 %, r = 0.81; byte 82 tracks WHOOP better than any other R18 byte | Proven |
+| HRV (RMSSD) | 1.69 ms, r = 0.91 | Proven |
+| Respiratory rate from R-R | 0.17 per min, r = 0.86 | Proven |
+| Skin temperature | 0.10 °C, r = 0.89 (29 nights) | Proven |
+| Sleep onset | 14.2 min median; a near-constant lag on 29 of 31 nights | Proven |
+| Wake time | 9.8 min median | Proven |
+| Resting HR | 4.7 bpm low, r = 0.82: almost all of it a constant offset | Failed at 3 bpm; the offset is a lead |
+
 ## Reproduce it
+
+Use a fresh checkout with Swift installed. Set `API_SNAPSHOT` to your [API snapshot folder](re/whoop_api_fetch.py)
+and `STRAP_DATA` to your [strap data folder](re/REREAD_HISTORY.md). Keep both outside the repository.
 
 ```bash
 # NOOP's own scorers, from upstream main (a fork or feature branch would score a modified NOOP)
-git clone https://github.com/ryanbr/noop ../noop-upstream
+git clone https://github.com/ryanbr/noop ../noop-upstream && git -C ../noop-upstream checkout --detach 2a1de760
 (cd re/noop_scores && swift build -c release)
 
 # your own data: an API snapshot (re/whoop_api_fetch.py) and a folder of your strap's frames
-python3 re/noop_compare.py <API snapshot> <strap data>   # the full head-to-head, aggregates only
-python3 re/plot_headtohead.py <its --json output> docs/headtohead.svg
+out=$(mktemp -d)
+python3 re/noop_compare.py "${API_SNAPSHOT:?}" "${STRAP_DATA:?}" --json "$out/comparison.json"
+python3 re/plot_headtohead.py "$out/comparison.json" "$out/comparison.svg"
+echo "$out/comparison.svg"
 ```
 
 Every claim from the WHOOP export and API is rechecked by [`re/verify_findings.py`](re/verify_findings.py), which fails loudly when
@@ -281,7 +325,7 @@ otherwise; the last column names the scope still to cover. Item numbers stay sta
 
 Settled earlier and listed under [Evidence levels for the protocol](#evidence-levels-for-the-protocol): R-R in milliseconds (§8), the GET_DATA_RANGE
 newest-page clock (§3), that WHOOP computes its scores on its servers (§3), and the strain part of sleep need (§18). The rest of the
-score model is Measured and closer to WHOOP than NOOP on the mean of every score ([above](#what-noop-does-today-and-what-this-repository-adds)).
+score model is Measured and closer to WHOOP than NOOP on the mean of every score ([above](#whoop-score-and-protocol-comparison-with-noop)).
 
 ### Tested, did not hold
 
@@ -377,7 +421,7 @@ out what only an app has.
 | Device-family table incl. battery-pack service | ✅ | partial | `1150…` listed as unsupported |
 | Machine-readable schema with evidence per fact | ✅ | — | ✅ (no per-fact source) |
 | Python + Swift + Kotlin with enforced parity | ✅ | Rust + Swift | Swift + Kotlin |
-| Score formulas checked against WHOOP's own values | ✅ closer than NOOP on the mean of every score ([above](#what-noop-does-today-and-what-this-repository-adds)) | — | own scorers (Charge, Effort, Rest) |
+| Score formulas checked against WHOOP's own values | ✅ closer than NOOP on the mean of every score ([above](#whoop-score-and-protocol-comparison-with-noop)) | — | own scorers (Charge, Effort, Rest) |
 | WHOOP's workout zones (% of heart-rate reserve from 40 %) | ✅ | — | % of max HR from 50 % |
 | BLE client, storage, UI | — (out of scope) | ✅ | ✅ |
 
@@ -391,14 +435,17 @@ Python, derives HRV from R26).
 
 ## Using it from NOOP
 
-NOOP is what this project is for. [NOOP_HANDOFF.md](NOOP_HANDOFF.md) lists each change NOOP can take: the score formulas with their
+This project began as research for [NOOP](https://github.com/ryanbr/noop). [NOOP_HANDOFF.md](NOOP_HANDOFF.md) lists each change NOOP can take: the score formulas with their
 head-to-head against NOOP's own scorers, the protocol fixes, and the metrics on 31 paired nights. Each row says what to change, the
 evidence, and where it goes in NOOP. The ten pull requests opened from here were closed unmerged on 20 November; none is open.
 
 ## Contributing data
 
-The open items above are mostly a data problem. If you own a 5.0 or MG, one command turns what you
-already have into a privacy-safe donation:
+**Test a formula on your own data.** [Open an issue](https://github.com/LeonardSEO/wearable5.0/issues/new) with the model version,
+sample size, inputs, mean absolute error and whether you refitted any constants. [Issue #1](https://github.com/LeonardSEO/wearable5.0/issues/1)
+shows how a comparison like this changed the Recovery model. Aggregate results are enough.
+
+If you also want to contribute 5.0 or MG captures, prepare a filtered archive locally:
 
 ```bash
 python3 re/prepare_donation.py rejected_history.jsonl noop-strap-log-*.txt my_whoop_data.zip --out my-donation
@@ -408,8 +455,7 @@ It accepts NOOP's raw history archive (`rejected_history.jsonl`), NOOP strap log
 iOS `.pklg` or Android `btsnoop_hci.log`, and the WHOOP data export (zip or folder). It keeps only
 CRC-valid 5/MG frames of listed types (records, live heart rate, history, events, selected commands), so names,
 serials, battery-pack traffic and firmware console text stay out. It drops the journal and every notes column of the export, and writes
-`my-donation.zip` with a `MANIFEST.json` that lists what was kept and removed. Check the zip, then
-share it in an issue.
+`my-donation.zip` with a `MANIFEST.json` that lists what was kept and removed. Review the contents locally. The archive can still contain sensitive health data. Keep it private unless you intend to make those data public.
 
 Most valuable: **one night** of data plus the WHOOP export for that same night. It lets SpO₂, HRV,
 sleep and skin temperature be compared directly with the official values. See [re/README.md](re/README.md)
