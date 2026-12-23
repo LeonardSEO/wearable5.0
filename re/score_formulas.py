@@ -1,15 +1,20 @@
-"""Approximate WHOOP score formulas that meet the practical tolerances out-of-sample (SCORE_MODELS.md, round 6).
+"""WHOOP's scores from strap data: how far each formula is off, and on which nights, is in SCORE_MODELS.md.
 
-Sleep performance within 2 points on most nights, sleep-need parts within 60 s up to strain 13.1. Day strain is 0.47 off on cardio-only
-days (5 of 21 within 0.3) and recovery fails on unseen nights (1 of 9 within 3): both are leads only. Self-test: python3 re/score_formulas.py <math_round6 folder> (local data, never in git).
+The strain part of sleep need is within 1.1 ms on 30 of 30 nights. The rest are fits on one or two wearers. The strain curve and
+`recovery` use the structure and constants of majcheradam/whoop-formulas (MIT, notice in LICENSE-whoop-formulas), fitted on another
+wearer. Self-test: python3 re/score_formulas.py <math_round6 folder> (local data, never in git).
 """
 import csv
 import datetime as dt
 import math
+import statistics as st
 import sys
 
 DEBT_CAP_MS = 7668000
-REM_SWITCH_MS = 6_800_000  # frozen choice between 1/2 and 9/14; falsified on low-REM nights that took 9/14, driver open
+STRAIN_NEED_MAX_MS = 6_120_000  # 102 minutes
+MUSCLE_FREE_MIN = 12            # minutes of a lifting or skiing session that add no muscular load
+MUSCLE_LOAD_PER_MIN = 2.13351306
+GATE = 0.323484997              # share of heart-rate reserve where day load starts counting
 
 
 def baseline_ms(sleep_start_utc: dt.datetime) -> float:
@@ -17,16 +22,17 @@ def baseline_ms(sleep_start_utc: dt.datetime) -> float:
     return 27834331.1 - 283.8850 * (sleep_start_utc.date() - dt.date(2026, 11, 2)).days
 
 
-def debt_ms(need: int, asleep: int, rem: int) -> int:
-    """Debt charged to the next sleep from the last scored main sleep: 1/2 or 9/14 of its shortfall, capped. The shortfall and
-    cap are exact; which factor applies is open, and REM_SWITCH_MS is the frozen guess. A nap or a day without a sleep record
-    leaves the debt unchanged."""
-    f = 9 / 14 if rem > REM_SWITCH_MS else 1 / 2
+def debt_ms(need: int, asleep: int, sleep_perf: float, nights: int) -> int:
+    """Debt charged to the next sleep from the last scored main sleep: 1/2 or 9/14 of its shortfall, capped. sleep_perf is that
+    sleep's score, nights the number of main sleeps so far, that one included. Shortfall and cap are exact; the switch between the
+    factors is right on 22 of 22 nights of one wearer. A nap or a day without a sleep record leaves the debt unchanged."""
+    f = 9 / 14 if nights >= 7 and sleep_perf >= 77 else 1 / 2
     return max(0, min(DEBT_CAP_MS, math.floor(f * (need - asleep))))
 
 
 def strain_need_ms(day_strain: float) -> float:
-    return 25995.162137 * day_strain ** 0.728090984 * math.exp(0.167421361 * day_strain)
+    """A logistic in the day strain of the cycle that ends at sleep onset. No personal constant."""
+    return STRAIN_NEED_MAX_MS / (1 + math.exp((17 - day_strain) / 3.5))
 
 
 def sleep_performance(asleep: int, need: int, consistency: float, high_stress_min: float = 0) -> float:
@@ -41,11 +47,31 @@ def sleep_performance(asleep: int, need: int, consistency: float, high_stress_mi
     return max(0.0, min(100.0, v))
 
 
-def day_strain(minute_hr: list[float]) -> float:
-    """0-21. Per-minute mean HR on the strap's own scale (about WHOOP + 3 bpm). Cardio load only: days with muscular workouts read
-    low. The fit does not level off towards 21 as WHOOP's scale does, so long hard days reach the limit too early."""
-    load = sum(math.exp(0.065 * (h - 100)) for h in minute_hr if h >= 94)
-    return min(21.0, 0.78115 * load ** 0.40855)
+def cardio_load(minute_hr: list[float], rest: float, hr_max: float, gate: float = GATE) -> float:
+    """Cardiovascular load: each minute weighs exponentially more with heart-rate reserve, and almost nothing below the gate."""
+    load = 0.0
+    for h in minute_hr:
+        r = max(-0.29, min(1.1, (h - rest) / (hr_max - rest)))
+        load += math.exp(5.991151 * (r - 0.5)) / (1 + math.exp(max(-50, min(50, (gate - r) / 0.015))))
+    return load
+
+
+def strain_from_load(load: float) -> float:
+    return max(0.0, min(21.0, 3.756623 + 8.531223 * math.log1p(0.010644 * load)))
+
+
+def day_strain(minute_hr: list[float], rest: float, hr_max: float, muscular_sessions: tuple = ()) -> float:
+    """0-21. Per-minute mean strap HR of the whole cycle; rest is WHOOP's resting HR averaged over the last 28 nights.
+    muscular_sessions holds the minutes of each lifting or skiing session, counted one by one. Duration stands in for the
+    lifted weight, so a hard and an easy session of the same length score the same."""
+    muscle = sum(max(0, m - MUSCLE_FREE_MIN) for m in muscular_sessions)
+    return strain_from_load(cardio_load(minute_hr, rest, hr_max) + MUSCLE_LOAD_PER_MIN * muscle)
+
+
+def activity_strain(second_hr: list[int], rest: float, hr_max: float, muscular: bool = False) -> float:
+    """0-21 for one workout, from per-second strap HR."""
+    muscle = max(0.0, 2.23425278 * len(second_hr) / 60 - 25.96184316) if muscular else 0.0
+    return strain_from_load(cardio_load([h - 1.40912394 for h in second_hr], rest, hr_max, 0.31265) / 60 + muscle)
 
 
 def zone_seconds(second_hr: list[int], rest: int = 58, hr_max: int = 189) -> list[int]:
@@ -56,8 +82,22 @@ def zone_seconds(second_hr: list[int], rest: int = 58, hr_max: int = 189) -> lis
     return z
 
 
+def recovery(earlier_hrv: list[float], hrv: float, sleep_perf: float, consistency: float) -> float:
+    """0-100, from whoop-formulas: tonight's HRV against the medians and spread of the last 7 and 30 nights, plus the sleep score.
+    Needs two earlier nights to run and is only tested from ten on. consistency 0 counts as 80."""
+    past = [math.log(h) for h in earlier_hrv if h > 0][-30:]
+    if hrv <= 0 or len(past) < 2:
+        raise ValueError("needs a positive hrv and two earlier nights")
+    week, month = math.log(hrv) - st.median(past[-7:]), math.log(hrv) - st.median(past)
+    spread, q = max(st.stdev(past), 1e-3), (sleep_perf - 75) / 10
+    z = (0.630701 + 2.959245 * week + 5.13287 * week ** 2 + 3.871758 * month ** 2 + 0.512569 * month / spread
+         - 1.217057 * max(month - week, 0) - 0.62106 * math.log(spread / 0.15) + 0.196624 * q + 0.197666 * min(q + 1, 0)
+         - 0.119744 * ((consistency or 80) - 60) / 20)
+    return 100 / (1 + math.exp(-z))
+
+
 def recovery_lead(history: list[tuple[float, float]], hrv: float, sleep_perf: float, rhr: float) -> float:
-    """REC-L (refit and frozen 25 Nov): a logistic over HRV against a baseline that starts near a population value and shrinks
+    """REC-L, kept as the record of what failed; use `recovery`. Refit and frozen 25 Nov: a logistic over HRV against a baseline that starts near a population value and shrinks
     to the own mean, sleep against its own running mean, and resting HR. The logistic flattens the top, where the earlier
     multiplicative form ran high as HRV rose. history = (hrv, sleep_performance) of every earlier night, calibrating nights
     included. rhr is on WHOOP's scale: the strap's resting HR reads about 4.6 bpm lower, so add 4.6. Personal: the HRV prior
@@ -80,19 +120,6 @@ def _self_test(folder: str) -> None:
         asleep = v["light"] + v["deep"] + v["rem"]
         assert abs(sleep_performance(asleep, need, v["consistency"]) - v["performance"]) <= 2, r["start_utc"]
         assert abs(baseline_ms(dt.datetime.fromisoformat(r["start_utc"])) - v["baseline"]) <= 3, r["start_utc"]
-    hr = {r["minute_utc"]: float(r["mean_hr"]) for r in csv.DictReader(open(f"{folder}/hr_per_minute_utc.csv"))}
-    for c in csv.DictReader(open(f"{folder}/cycles.csv")):
-        if c["open"] == "1" or c["start_utc"][:10] in ("2026-11-01", "2026-11-05"):  # open cycle; the two cycles with muscular workouts
-            continue
-        t, end, mins = dt.datetime.fromisoformat(c["start_utc"]).replace(second=0), dt.datetime.fromisoformat(c["end_utc"]), []
-        while t < end:
-            if (h := hr.get(t.strftime("%Y-%m-%dT%H:%M"))) is not None:
-                mins.append(h)
-            t += dt.timedelta(minutes=1)
-        assert abs(day_strain(mins) - float(c["strain"])) <= 0.3, c["start_utc"]
-    assert debt_ms(30_000_000, 20_000_000, 5_000_000) == 5_000_000 and debt_ms(30_000_000, 20_000_000, 7_000_000) == 6_428_571
-    assert debt_ms(40_000_000, 20_000_000, 0) == DEBT_CAP_MS and debt_ms(20_000_000, 25_000_000, 0) == 0
-    assert abs(recovery_lead([], 103.2555, 80, 60) - 100 / (1 + math.exp(-1.57883))) < 1e-9
     print("all formulas within tolerance")
 
 

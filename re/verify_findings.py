@@ -78,7 +78,7 @@ def verify(export_sleeps: list[dict], export_cycles: list[dict], sleeps: list[di
         if main is not None:
             debt_total += 1
             short = max(0, need_ms(main["score"]["sleep_needed"]) - asleep_ms(main["score"]["stage_summary"]))
-            # 1/2 or 9/14 of the shortfall; which one applies is open. Halves round either way, so 1 ms is allowed.
+            # 1/2 or 9/14 of the shortfall; score_formulas.debt_ms picks one. Halves round either way, so 1 ms is allowed.
             debt_hits += any(abs(needed["need_from_sleep_debt_milli"] - min(DEBT_CAP_MS, f * short)) <= 1 for f in (1 / 2, 9 / 14))
         if nap is not None:
             nap_total += 1

@@ -1,4 +1,5 @@
 import datetime as dt
+import math
 import os
 import sys
 import unittest
@@ -30,27 +31,31 @@ class SleepPerformance(unittest.TestCase):
 
 class SleepNeed(unittest.TestCase):
     def test_debt_factor_floor_and_cap(self):
-        self.assertEqual(f.debt_ms(30_000_000, 20_000_000, 5_000_000), 5_000_000)
-        self.assertEqual(f.debt_ms(30_000_000, 20_000_000, 7_000_000), 6_428_571)
-        self.assertEqual(f.debt_ms(40_000_000, 20_000_000, 0), f.DEBT_CAP_MS)
-        self.assertEqual(f.debt_ms(20_000_000, 25_000_000, 0), 0)
+        self.assertEqual(f.debt_ms(30_000_000, 20_000_000, 76, 20), 5_000_000)
+        self.assertEqual(f.debt_ms(30_000_000, 20_000_000, 77, 20), 6_428_571)
+        self.assertEqual(f.debt_ms(30_000_000, 20_000_000, 90, 6), 5_000_000)
+        self.assertEqual(f.debt_ms(40_000_000, 20_000_000, 70, 20), f.DEBT_CAP_MS)
+        self.assertEqual(f.debt_ms(20_000_000, 25_000_000, 90, 20), 0)
 
     def test_strain_need_and_baseline(self):
-        self.assertEqual(f.strain_need_ms(0), 0)
-        self.assertLess(f.strain_need_ms(5), f.strain_need_ms(10))
+        self.assertEqual(f.strain_need_ms(17), f.STRAIN_NEED_MAX_MS / 2)
+        self.assertAlmostEqual(f.strain_need_ms(17 + 3.5 * math.log(3)), f.STRAIN_NEED_MAX_MS * 0.75, places=3)
         day = dt.datetime(2026, 11, 2)
         self.assertAlmostEqual(f.baseline_ms(day) - f.baseline_ms(day + dt.timedelta(days=1)), 283.885, places=3)
 
 
-class DayStrain(unittest.TestCase):
-    def test_counts_only_minutes_from_94_bpm(self):
-        self.assertEqual(f.day_strain([]), 0)
-        self.assertEqual(f.day_strain([93] * 600), 0)
-        self.assertAlmostEqual(f.day_strain([100]), 0.78115, places=9)
+class Strain(unittest.TestCase):
+    def test_rest_gives_the_floor_and_effort_raises_it_up_to_21(self):
+        self.assertAlmostEqual(f.day_strain([60] * 1440, 60, 187), 3.756623, places=3)
+        scores = [f.day_strain([60] * 1380 + [h] * 60, 60, 187) for h in (60, 110, 130, 150, 170)]
+        self.assertEqual(scores, sorted(scores))
+        self.assertEqual(f.day_strain([187] * 1440, 60, 187), 21)
 
-    def test_never_exceeds_21(self):
-        self.assertLess(f.day_strain([150] * 60), 21)
-        self.assertEqual(f.day_strain([150] * 180), 21)
+    def test_muscular_minutes_count_per_session_after_twelve(self):
+        hr = [70] * 1440
+        self.assertEqual(f.day_strain(hr, 60, 187, (12, 12)), f.day_strain(hr, 60, 187))
+        self.assertGreater(f.day_strain(hr, 60, 187, (24,)), f.day_strain(hr, 60, 187, (12, 12)))
+        self.assertGreater(f.activity_strain([100] * 1800, 60, 187, True), f.activity_strain([100] * 1800, 60, 187))
 
 
 class Zones(unittest.TestCase):
@@ -59,6 +64,20 @@ class Zones(unittest.TestCase):
 
 
 class Recovery(unittest.TestCase):
+    def test_a_night_at_the_own_baseline(self):
+        past = [50, 60] * 15
+        spread = f.st.stdev(map(math.log, past))
+        week = math.log(55) - math.log(60 if [*past[-7:]].count(60) > 3 else 50)
+        month = math.log(55) - (math.log(50) + math.log(60)) / 2
+        z = (0.630701 + 2.959245 * week + 5.13287 * week ** 2 + 3.871758 * month ** 2 + 0.512569 * month / spread
+             - 1.217057 * max(month - week, 0) - 0.62106 * math.log(spread / 0.15) - 0.119744)
+        self.assertAlmostEqual(f.recovery(past, 55, 75, 0), 100 / (1 + math.exp(-z)), places=9)
+
+    def test_unusable_input_is_refused(self):
+        for past, hrv in (([50], 55), ([50, 60], 0)):
+            with self.assertRaises(ValueError):
+                f.recovery(past, hrv, 80, 80)
+
     def test_first_night_uses_the_prior_and_the_sleep_it_has(self):
         self.assertAlmostEqual(f.recovery_lead([], 103.2555, 80, 60), 82.905, places=2)
 

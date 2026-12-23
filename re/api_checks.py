@@ -84,7 +84,7 @@ def check_formulas(sleeps: list[dict], cycles: list[dict]) -> list[str]:
 
     def row(name, errs, tol, unit):
         return f"{name}: {sum(e <= tol for e in errs)} of {len(errs)} within {tol:g}{unit}, largest {max(errs, default=0):.1f}{unit}"
-    return [row("baseline line", base, 5, " ms"), row("recent-strain need (SN-PE)", [e / 1000 for e in strain], 60, " s"),
+    return [row("baseline line", base, 5, " ms"), row("recent-strain need (logistic)", strain, 2, " ms"),
             row("sleep performance (SP-C2)", perf, 2, " points")]
 
 

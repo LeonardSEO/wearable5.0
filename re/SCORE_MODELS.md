@@ -5,22 +5,20 @@ way. Code: `re/score_formulas.py`. Head-to-head with NOOP: `re/noop_compare.py`.
 
 ## Formulas in use
 
-Code: `re/score_formulas.py`. Verdicts follow FINDINGS: these are **Measured** on one wearer, 27 to 31 nights. That reaches the night count of the 27-night
-bar, but frozen recovery fails on unseen nights and day strain misses the tolerance on most cycles, so no formula is settled. Every count below is out-of-sample (leave-one-out with the constants refitted per fold, a rule frozen before
-the data, or a prediction registered before the night and scored after it), except the baseline and recent-strain rows, whose
-constants were fitted on these nights; their errors are milliseconds and seconds, and the need's minutes come from the debt chain. Personal constants belong to this wearer; a client
-fills those slots from its own baselines. A second wearer showed which parts carry over ([below](#a-second-wearer)).
+Verdicts follow FINDINGS. Constants marked personal belong to this wearer; a client fills those slots from its own baselines. Results
+are leave-one-out unless the row says otherwise.
 
-| Score | Formula | Out-of-sample result |
+| Score | Formula | Result |
 |---|---|---|
-| Sleep need | baseline + debt + recent-strain need − nap asleep | 9.3 min mean against WHOOP's total, chained from its own previous need (28 nights, 18 within 15 min) |
+| Sleep need | baseline + debt + strain need − nap asleep | 2.9 min mean against WHOOP's total, chained from its own previous need (28 nights, 26 within 15 min) |
 | — baseline | 27834331.1 − 283.8850 k ms, k = UTC days of the onset (personal; refit 25 Nov) | within 2.8 ms on 21 nights, leave-one-out within 3.4 ms. The previous night's value minus 283 or 284 per UTC day is within 1 ms |
-| — debt | min(7668000, f (need − asleep)) of the last scored main sleep, f = 1/2 or 9/14 | shortfall and cap exact on 31 of 31; which f applies is open |
-| — recent-strain need (SN-PE) | 25995.162137 s^0.728090984 e^(0.167421361 s), s = day strain of the cycle ending at onset | within 16.6 s up to strain 13.1; 28 of 30 nights within 60 s, the two misses (+156, +255 s) the only days above 13.1 |
+| — debt | min(7668000, f (need − asleep)) of the last scored main sleep; f = 9/14 from the seventh main sleep on when its sleep score was 77 or more, else 1/2 | shortfall and cap exact on 31 of 31; the switch right on 22 of 22 deciding nights, found on 19 of them and right on the 3 kept apart |
+| — strain need | 6120000 / (1 + e^((17 − s) / 3.5)) ms, s = day strain of the cycle ending at onset. Nothing personal | **Proven**: within 1.1 ms on 30 of 30 nights, strains 4.3 to 16.2 |
 | — nap credit | − the nap's asleep time | exact |
 | Sleep performance (SP-C2) | 94.81929 − 4.67893 x^−2.88390 + 0.23588 (consistency − 80), x = asleep / need, consistency 0 counts as 80 | leave-one-out on WHOOP's need 25 of 31 within 2 points, mean 1.60. Frozen: 14 of 17 registered nights within 2; the three misses all ran high |
-| Recovery (REC-L) | 100 / (1 + e^−z), z = 1.57883 + 2.45494 ln(HRV/B) + 0.20044 (SP − S̄)/10 − 0.11481 (RHR − 60), B = exp((5.0265 ln 103.2555 + Σ ln HRV) / (5.0265 + n)) over earlier nights, S̄ their mean SP; the HRV prior and the resting-HR reference of 60 are personal | leave-one-out 5 of 27 within 3 points, mean 7.36; refitting all six constants per fold 6 of 27, mean 7.36 (on the first 18 nights: 10 of 18, mean 4.25). Frozen: 1 of 9 unseen nights within 3, eight high. The logistic form was chosen on 25 Nov after the multiplicative form missed high on three nights, so these counts are out-of-sample for its constants, not its form; the clean test starts with the night of 25→26 Nov |
-| Day strain (DS-E) | 0.78115 L^0.40855, L = Σ over minutes with mean HR ≥ 94 of e^(0.065 (HR − 100)), strap HR | nested leave-one-out 5 of 21 cycles without skiing or weightlifting within 0.3, mean 0.47 (first 9 such cycles: 8 of 9, mean 0.13); all 30 cycles 7 within 0.3, mean 0.74, worst 1.77 on a muscular day |
+| Recovery | whoop-formulas: a logistic over HRV against its 7- and 30-night medians (linear, squared and over the spread), the spread itself, sleep performance and consistency; constants in `recovery` | never fitted on this wearer: 3.4 points on 21 nights with ten or more before them, 14 within 3, with our own sleep score; fails with less history |
+| Day strain (DS-M) | 3.756623 + 8.531223 ln(1 + 0.010644 L), 0 to 21. L = Σ minutes e^(5.991151 (r − 0.5)) for reserve r above 0.323485 (soft edge 0.015) + 2.13351 per minute beyond the first 12 of each lifting or skiing session. r uses the mean resting HR of the last 28 nights and the maximum HR | 0.19 on 30 cycles, 26 within 0.3, worst 1.45; 0.12 on the 21 without skiing or weightlifting. The form was chosen on these cycles |
+| Workout strain | the same curve with gate 0.31265 and strap HR − 1.409; muscular load max(0, 2.23425 minutes − 25.96184) | frozen on 18 workouts, scored on 5 withheld ones: 0.23 off, 4 within 0.3 (1.70 without muscular load) |
 | Workout zones (ZR-1) | 40/60/70/80/90 % of heart-rate reserve, resting HR 58 (personal), WHOOP's maximum HR | 99.3 % of seconds in WHOOP's zone on the 2 workouts it was chosen on; 86.7 to 100 % on 21 later ones (3.6 % of time misplaced). The frozen bar of 99 % per new workout holds on 4 of 21 |
 
 Leads: the strap's resting HR reads 4.7 bpm below WHOOP's (SD 1.4, 31 nights; 1.1 bpm error after the offset); the band-state sleep
@@ -30,7 +28,7 @@ onset lags WHOOP's by 14.1 min on 29 of 31 nights (SD 1.8; 38 and 51 min on the 
 
 | Model | Nights within tolerance |
 |---|---|
-| Debt | 1/2 or 9/14 of the shortfall, within 1 ms, on every night; which factor applies stays open (both occur after high- and low-REM nights) |
+| Debt | 1/2 or 9/14 of the shortfall, within 1 ms, on every night |
 | Baseline | the previous night's value minus 283 or 284 per UTC day: within 1 ms on every night (two steps of 282 since). The line refit on 25 Nov is 3.3 to 6.8 ms off on the 5 nights since: every step there was 283, so it drifts about 0.9 ms per day |
 | SN-PE | 18 of 20 within 60 s; both misses ran high above every strain it was fitted on (up to 13.1): +255 s at 16.2, +156 s at 15.6 |
 | SP-C2 | 14 of 17 within 2 points; the misses ran high: +6.8 on a night with consistency 67, then +6.3, +3.1 and +2.1 on the three nights of 1–4 Dec |
@@ -62,8 +60,11 @@ within 0.14, and moves one borderline night from −3.0 to −3.1.
 
 What REC-L lacks is a lead, not a result: their formula differs in several terms at once (7- and 30-night HRV medians, HRV variability,
 consistency, no resting HR), and no single one was tested alone. Their debt switch, 9/14 when the last sleep performance was above
-74 %, is right on 18 of our 22 deciding nights and on about 75 % of theirs, so it is better than a REM threshold (15 of 22) but not the rule.
-REC-L stays in `re/score_formulas.py` as the record of what was frozen; [whoop-formulas](https://github.com/majcheradam/whoop-formulas) is the one to use.
+74 %, is right on 18 of our 22 deciding nights and on about 75 % of theirs. Ours, from 77 and the seventh night on, is right on 22 of 22
+here and untested on them.
+
+REC-L and DS-E are retired. `recovery_lead` stays in `re/score_formulas.py` as the record of what was frozen. SN-PE, the earlier strain-need fit, is
+replaced by the logistic.
 
 ## Head-to-head with NOOP
 
@@ -74,11 +75,12 @@ model; both start from zero debt and leave out the first 3 nights. NOOP's Effort
 
 | Score | NOOP, mean off WHOOP | This repository, mean off WHOOP | Same |
 |---|---|---|---|
-| Recovery | Charge with its own Rest: 9.42 (7 within 3). With WHOOP's sleep performance: 10.85 (4 within 3) | REC-L: 7.36 (5 within 3). All constants refitted per fold: 7.36 (6 within 3) | 27 nights |
-| Sleep performance | Rest: 10.62 (1 within 2) | SP-C2 on its own need: 1.83 (18 within 2) | 28 nights |
-| Sleep need | 15.6 min (16 within 15 min) | 9.3 min (18 within 15 min) | 28 nights |
-| Day strain | Effort: 2.37 (1 within 0.3) | DS-E: 0.74 (7 within 0.3) | 30 cycles |
-| Day strain without skiing or weightlifting | Effort: 2.13 (1 within 0.3) | DS-E: 0.47 (5 within 0.3) | 21 cycles |
+| Recovery, ten or more earlier nights | Charge with its own Rest: 8.82 (5 within 3) | 3.42 (14 within 3) | 21 nights |
+| Recovery | Charge with its own Rest: 9.42 (7 within 3). With WHOOP's sleep performance: 10.85 (4 within 3) | 6.38 (14 within 3), worst 48 with little history | 27 nights |
+| Sleep performance | Rest: 10.62 (1 within 2) | SP-C2 on its own need: 1.62 (22 within 2) | 28 nights |
+| Sleep need | 15.6 min (16 within 15 min) | 2.9 min (26 within 15 min) | 28 nights |
+| Day strain | Effort: 2.37 (1 within 0.3) | DS-M: 0.19 (26 within 0.3) | 30 cycles |
+| Day strain without skiing or weightlifting | Effort: 2.13 (1 within 0.3) | DS-M: 0.12 (19 within 0.3) | 21 cycles |
 | Workout zones, time in a different zone than WHOOP | %HRmax 50/60/70/80/90: 62.1 % | ZR-1: 3.6 % | 21 workouts after ZR-1 was frozen |
 
 ## Standalone chain
@@ -93,8 +95,9 @@ In milliseconds, against every night of an API snapshot (`re/api_checks.py`, `re
 
 | Rule | Cases |
 |---|---:|
+| strain need = 6120000 / (1 + e^((17 − s) / 3.5)) | 30 of 30 within 2 ms |
 | need = baseline + debt + recent-strain need + nap credit | every night: the API reports these four parts |
-| debt = min(7668000, f × (need − asleep)) of the last scored main sleep, f = 1/2 or 9/14; a nap or a day without a sleep record holds it | 31 of 31 within 1 ms; which f applies is open |
+| debt = min(7668000, f × (need − asleep)) of the last scored main sleep, f = 1/2 or 9/14; a nap or a day without a sleep record holds it | 31 of 31 within 1 ms |
 | nap credit = −(the nap's asleep time) | 1 of 1 |
 | export minutes = the API's milliseconds rounded down | every value checked |
 

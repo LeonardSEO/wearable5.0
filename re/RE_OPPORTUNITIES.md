@@ -74,8 +74,8 @@ documented only.
   itself, which is exactly what this project's experimental metrics do. The useful half is the input list below.
   **Reproduced from input/output pairs instead:** the official API pairs every night's inputs with WHOOP's scores, and
   `re/score_formulas.py` now holds formulas for sleep need, sleep performance, recovery, day strain and zones that land closer to
-  WHOOP than NOOP's scorers on the same nights, out-of-sample ([SCORE_MODELS.md](SCORE_MODELS.md), FINDINGS §18). Open: which debt
-  factor applies, and the 27-night bar for a score model.
+  WHOOP than NOOP's scorers on the same nights ([SCORE_MODELS.md](SCORE_MODELS.md), FINDINGS §18). Open: the muscular load and the
+  debt switch on a second wearer.
 - **What the strap uploads (the raw inputs to the server model).** The app ships, over `api.prod.whoop.com`:
   raw frames (`research-metrics-service/v1/{raw,imu,optical}/upload`, `com.whoop.dataSyncService.rawdata`
   `RawDataUploadWorker`), sensor metrics (`metrics-service/v1/metrics/sensor`), strap and firmware events
@@ -90,7 +90,7 @@ documented only.
 ## 4. Gaps worth closing (what is missing or weak today)
 
 - **Sleep stages.** Not attempted; the API gives WHOOP's stage totals per night, which a stage model can be checked against.
-- **Which debt factor applies, 1/2 or 9/14.** No single input separates them over 16 nights (FINDINGS §18).
+- **Muscular load from more than minutes.** Session length stands in for the lifted weight; 9 days (FINDINGS §18).
 - **Stress from heart rate.** WHOOP's sleep stress is in the app only; owner-logged stress minutes are the labels.
 - **On-demand SpO₂ / optical measurement.** Today SpO₂ (byte 82) only appears in the strap's own ~20-minute sleep windows, and
   it tracks WHOOP on 12 nights (FINDINGS §18). The strap has optical-enable commands (107/108/81), so a *candidate* is to drive an

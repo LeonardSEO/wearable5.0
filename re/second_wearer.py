@@ -62,8 +62,8 @@ def main() -> None:
                                                             s["score"]["sleep_performance_percentage"]) for s in nights], 2)
     line("SP-C2, fitted on part of these nights", [(sleep_performance(*get(s)), s["score"]["sleep_performance_percentage"]) for s in nights], 2)
 
-    hits = {"9/14 above 74 % sleep performance": [], "9/14 above 6.8 M ms REM": []}
-    for p, s in zip(nights, nights[1:]):
+    hits = {"9/14 above 74 % sleep performance": [], "9/14 from 77 % and the seventh night on": []}
+    for i, (p, s) in enumerate(zip(nights, nights[1:]), 1):
         asleep, need, _ = get(p)
         debt, short = s["score"]["sleep_needed"]["need_from_sleep_debt_milli"], need - asleep
         half, more = min(7668000, short / 2), min(7668000, short * 9 / 14)
@@ -71,8 +71,8 @@ def main() -> None:
             continue  # nothing to choose between, or the debt came from another night
         used_more = abs(debt - more) <= 2
         hits["9/14 above 74 % sleep performance"].append((p["score"]["sleep_performance_percentage"] > 74) == used_more)
-        rem = p["score"]["stage_summary"]["total_rem_sleep_time_milli"]
-        hits["9/14 above 6.8 M ms REM"].append((abs(debt_ms(need, asleep, rem) - debt) <= 2))
+        ours = debt_ms(need, asleep, p["score"]["sleep_performance_percentage"], i)
+        hits["9/14 from 77 % and the seventh night on"].append(abs(ours - debt) <= 2)
     print("Which debt factor applies, nights where the two differ")
     for k, v in hits.items():
         print(f"  {k:44s} right on {sum(v)} of {len(v)}")

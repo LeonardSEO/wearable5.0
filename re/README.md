@@ -13,7 +13,7 @@ demand into `re/corpus/` (gitignored); only scripts and results are committed.
 | `strain_model.py` | Build WHOOP day strain from per-second HR (zones -> TRIMP -> log fit); needs each strain cycle's whole span re-read | fit stats on stdout |
 | `compare_noop.py` | Which commands, events and packet types differ between this schema and NOOP's | difference list on stdout |
 | `score_search.py` | Search all transforms and combinations of the export's inputs for WHOOP's scores, judged on a holdout and against shuffled scores | verdict per score, `results/score_search_strain_public.txt` |
-| `noop_compare.py` | Head-to-head on the same nights: NOOP's own Charge, Rest, sleep need, Effort and zones (through `noop_scores/`, which links an upstream NOOP checkout) and this repository's formulas, each against WHOOP; ours out-of-sample | aggregates on stdout, summarised in NOOP_HANDOFF and FINDINGS §18 |
+| `noop_compare.py` | Head-to-head on the same nights: NOOP's own Charge, Rest, sleep need, Effort and zones (through `noop_scores/`, which links an upstream NOOP checkout) and this repository's formulas, each against WHOOP | aggregates on stdout, summarised in NOOP_HANDOFF and FINDINGS §18 |
 | `plot_headtohead.py` | Draw the README chart from `noop_compare.py --json` (aggregates only) | `docs/headtohead.svg` |
 | `score_formulas.py` | The score formulas in use: sleep need parts, sleep performance, recovery, day strain, zones; self-test on local data | importable; see [SCORE_MODELS.md](SCORE_MODELS.md) |
 | `export_diff.py` | What changed between two WHOOP exports: cycles added, removed or rescored | table on stdout |

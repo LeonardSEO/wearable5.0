@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="472" viewBox="0 0 820 472" role="img" aria-label="Distance from WHOOP, which is the zero line, as a percentage of each score's scale. Recovery: this repository 7.4 %, NOOP 9.4 %; Sleep performance: this repository 1.8 %, NOOP 10.6 %; Day strain: this repository 3.5 %, NOOP 11.3 %; Sleep need: this repository 1.6 %, NOOP 2.7 %; Workout zones: this repository 3.6 %, NOOP 62.1 %">
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="472" viewBox="0 0 820 472" role="img" aria-label="Distance from WHOOP, which is the zero line, as a percentage of each score's scale. Recovery: this repository 3.4 %, NOOP 8.8 %; Sleep performance: this repository 1.6 %, NOOP 10.6 %; Day strain: this repository 0.9 %, NOOP 11.3 %; Sleep need: this repository 0.5 %, NOOP 2.7 %; Workout zones: this repository 3.6 %, NOOP 62.1 %">
 <rect width="820" height="472" rx="10" fill="#ffffff"/>
 <style>text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif}</style>
 <text x="24" y="36" font-size="20" font-weight="600" fill="#1f2328">How far each score lands from WHOOP</text>
-<text x="24" y="59" font-size="13" fill="#59636e">WHOOP is the zero line. Mean distance on the same nights, as % of each score's scale. NOOP main 2a1de760; ours out-of-sample.</text>
+<text x="24" y="59" font-size="13" fill="#59636e">WHOOP is the zero line. Mean distance on the same nights, as % of each score's scale. NOOP main 2a1de760.</text>
 <line x1="230.0" y1="90" x2="230.0" y2="388" stroke="#e6e8eb" stroke-width="1"/>
 <text x="230.0" y="406" font-size="12" fill="#59636e" text-anchor="middle">0 %</text>
 <line x1="406.7" y1="90" x2="406.7" y2="388" stroke="#e6e8eb" stroke-width="1"/>
@@ -14,33 +14,33 @@
 <line x1="230.0" y1="84" x2="230.0" y2="388" stroke="#1f2328" stroke-width="3"/>
 <text x="230.0" y="78" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">WHOOP</text>
 <text x="24" y="120" font-size="14" font-weight="600" fill="#1f2328">Recovery</text>
-<text x="24" y="137" font-size="11.5" fill="#59636e">points of 100</text>
-<line x1="230.0" y1="122" x2="563.0" y2="122" stroke="#cf222e" stroke-width="2" stroke-opacity="0.35"/>
-<circle cx="563.0" cy="122" r="7" fill="#cf222e"/>
-<circle cx="490.1" cy="122" r="7" fill="#1a7f37"/>
-<text x="563.0" y="110" font-size="12.5" font-weight="600" fill="#cf222e" text-anchor="middle">NOOP 9.4 %</text>
-<text x="490.1" y="146" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle">7.4 %</text>
+<text x="24" y="137" font-size="11.5" fill="#59636e">points of 100, after ten nights</text>
+<line x1="230.0" y1="122" x2="541.8" y2="122" stroke="#cf222e" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="541.8" cy="122" r="7" fill="#cf222e"/>
+<circle cx="350.8" cy="122" r="7" fill="#1a7f37"/>
+<text x="541.8" y="110" font-size="12.5" font-weight="600" fill="#cf222e" text-anchor="middle">NOOP 8.8 %</text>
+<text x="350.8" y="146" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle">3.4 %</text>
 <text x="24" y="178" font-size="14" font-weight="600" fill="#1f2328">Sleep performance</text>
 <text x="24" y="195" font-size="11.5" fill="#59636e">points of 100</text>
 <line x1="230.0" y1="180" x2="605.3" y2="180" stroke="#cf222e" stroke-width="2" stroke-opacity="0.35"/>
 <circle cx="605.3" cy="180" r="7" fill="#cf222e"/>
-<circle cx="294.7" cy="180" r="7" fill="#1a7f37"/>
+<circle cx="287.2" cy="180" r="7" fill="#1a7f37"/>
 <text x="605.3" y="168" font-size="12.5" font-weight="600" fill="#cf222e" text-anchor="middle">NOOP 10.6 %</text>
-<text x="294.7" y="204" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle">1.8 %</text>
+<text x="287.2" y="204" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle">1.6 %</text>
 <text x="24" y="236" font-size="14" font-weight="600" fill="#1f2328">Day strain</text>
 <text x="24" y="253" font-size="11.5" fill="#59636e">of the 0–21 scale</text>
 <line x1="230.0" y1="238" x2="628.4" y2="238" stroke="#cf222e" stroke-width="2" stroke-opacity="0.35"/>
 <circle cx="628.4" cy="238" r="7" fill="#cf222e"/>
-<circle cx="354.0" cy="238" r="7" fill="#1a7f37"/>
+<circle cx="262.0" cy="238" r="7" fill="#1a7f37"/>
 <text x="628.4" y="226" font-size="12.5" font-weight="600" fill="#cf222e" text-anchor="middle">NOOP 11.3 % (2.37)</text>
-<text x="354.0" y="262" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle">3.5 % (0.74)</text>
+<text x="236.0" y="262" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="start">0.9 % (0.19)</text>
 <text x="24" y="294" font-size="14" font-weight="600" fill="#1f2328">Sleep need</text>
 <text x="24" y="311" font-size="11.5" fill="#59636e">of WHOOP's mean need (9.8 h)</text>
 <line x1="230.0" y1="296" x2="323.7" y2="296" stroke="#cf222e" stroke-width="2" stroke-opacity="0.35"/>
 <circle cx="323.7" cy="296" r="7" fill="#cf222e"/>
-<circle cx="286.1" cy="296" r="7" fill="#1a7f37"/>
+<circle cx="247.1" cy="296" r="7" fill="#1a7f37"/>
 <text x="323.7" y="284" font-size="12.5" font-weight="600" fill="#cf222e" text-anchor="middle">NOOP 2.7 % (15.6 min)</text>
-<text x="236.0" y="320" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="start">1.6 % (9.3 min)</text>
+<text x="236.0" y="320" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="start">0.5 % (2.8 min)</text>
 <text x="24" y="352" font-size="14" font-weight="600" fill="#1f2328">Workout zones</text>
 <text x="24" y="369" font-size="11.5" fill="#59636e">of workout time in another zone</text>
 <line x1="230.0" y1="354" x2="760.0" y2="354" stroke="#cf222e" stroke-width="2" stroke-opacity="0.35"/>

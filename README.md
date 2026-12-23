@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>A reverse-engineered scoring model and an open, tested protocol library for the WHOOP&nbsp;5.0&nbsp;/&nbsp;MG band.</b><br>
-  Sleep score, sleep need, day strain and workout zones closer to WHOOP than NOOP today, from your own strap over Bluetooth LE.
+  Recovery, sleep, strain and workout zones closer to WHOOP than NOOP today, from your own strap over Bluetooth LE.
 </p>
 
 <p align="center">
@@ -20,9 +20,9 @@
 
 1. **A reverse-engineered scoring model.** WHOOP computes Recovery, Sleep performance, sleep need and Day Strain on its servers,
    so there is no formula in the app to read. This repository rebuilt them from WHOOP's own input/output pairs. On the same nights,
-   cycles and workouts, it lands closer to WHOOP than NOOP's own scorers on sleep, strain and workout zones. Recovery is not solved
-   here: ours is closer on the mean, but NOOP has more nights within 3 points and ours fails on unseen nights. The best recovery
-   formula so far comes from a second wearer ([below](#a-second-wearer)). One command reproduces each comparison.
+   cycles and workouts, it lands closer to WHOOP than NOOP's own scorers on every score. The strain part of sleep need is solved:
+   one formula gives WHOOP's value to within 1.1 ms on 30 of 30 nights. Recovery needs ten earlier nights before it works, and its
+   formula comes from a second wearer ([below](#a-second-wearer)). One command reproduces the comparison.
 2. **An open, tested protocol library.** One canonical, versioned description of the 5/MG wire protocol, with matching decoders in
    Python, Swift and Kotlin that are tested against each other and against frames from real straps. It is the 5/MG counterpart of
    [johnmiddleton12/wearable](https://github.com/johnmiddleton12/wearable) (WHOOP 4.0).
@@ -38,13 +38,14 @@
 ## At a glance
 
 <p align="center">
-  <img src="docs/headtohead.svg" width="820" alt="How far each score lands from WHOOP, which is the zero line, as a percentage of each score's scale. Recovery: this repository 7.4 %, NOOP 9.4 %. Sleep performance: 1.8 % against 10.6 %. Day strain: 3.5 % against 11.3 %. Sleep need: 1.6 % against 2.7 %. Workout zones: 3.6 % against 62.1 %.">
+  <img src="docs/headtohead.svg" width="820" alt="How far each score lands from WHOOP, which is the zero line, as a percentage of each score's scale. Recovery after ten nights: this repository 3.4 %, NOOP 8.8 %. Sleep performance: 1.6 % against 10.6 %. Day strain: 0.9 % against 11.3 %. Sleep need: 0.5 % against 2.7 %. Workout zones: 3.6 % against 62.1 %.">
 </p>
 
 Scope, stated plainly: one WHOOP 5.0 wearer; 27 to 31 nights, 30 cycles and 23 workouts (strap data re-read through 4 December) with WHOOP's scores from the official
-developer API; NOOP `main` at `2a1de760`. NOOP's code runs unchanged. Every number of ours is out-of-sample: leave-one-out with
-the constants refitted per fold, or a rule frozen before the data. The one exception is sleep need, whose baseline and
-recent-strain constants were fitted on these nights; they account for seconds of its error at most. Full method and every
+developer API; NOOP `main` at `2a1de760`. NOOP's code runs unchanged. Sleep score and day strain are leave-one-out with the fitted
+constants refitted per fold, recovery uses constants that never saw this wearer, and the zone rule was frozen first. The form of the
+strain formula was chosen on these cycles. The baseline and debt
+switch of sleep need were found on these nights. Full method and every
 caveat: [NOOP_HANDOFF.md](NOOP_HANDOFF.md).
 
 ## What NOOP does today, and what this repository adds
@@ -55,10 +56,10 @@ NOOP descriptions are read from its source at `2a1de760`. Each row links to the 
 
 | | NOOP today | This repository | Mean off WHOOP, NOOP → ours |
 |---|---|---|---|
-| **Recovery** | Charge: logistic (k = 1.6) over weighted z-scores: HRV 0.55, resting HR 0.20, sleep 0.15, respiration 0.05, skin temperature 0.05 | A logistic over HRV against a shrunken own baseline, sleep against its own mean, and resting HR ([`recovery_lead`](re/score_formulas.py)) | 9.4 → **7.4** points (leave-one-out, 27 nights), but 7 → 5 nights within 3; frozen, 1 of 9 unseen nights within 3 |
-| **Sleep performance** | Rest: 0.50 duration against need + 0.20 efficiency + 0.20 deep and REM share + 0.10 consistency | A power of asleep/need plus consistency ([`sleep_performance`](re/score_formulas.py)) | 10.6 → **1.8** points |
-| **Sleep need** | 8 h (raised for long sleepers) plus 55 % of unmet need carried forward | Baseline + debt + recent-strain need − nap; debt is 1/2 or 9/14 of the last scored shortfall, capped at 7,668,000 ms ([`debt_ms`, `strain_need_ms`](re/score_formulas.py)) | 15.6 → **9.3** min |
-| **Day strain** | Edwards TRIMP on 50–90 % HRR zones, then 100 · ln(TRIMP + 1) / ln 7201 | A power of exponentially weighted minutes above 94 bpm ([`day_strain`](re/score_formulas.py)) | 2.37 → **0.74**; 2.13 → **0.47** without skiing or weightlifting |
+| **Recovery** | Charge: logistic (k = 1.6) over weighted z-scores: HRV 0.55, resting HR 0.20, sleep 0.15, respiration 0.05, skin temperature 0.05 | HRV against its own 7- and 30-night medians and spread, plus the sleep score ([`recovery`](re/score_formulas.py), from [whoop-formulas](https://github.com/majcheradam/whoop-formulas)) | 8.8 → **3.4** points on the 21 nights with ten or more before them, no constant fitted on this wearer. Counting earlier nights too (27): 9.4 → 6.4, worst miss 48 |
+| **Sleep performance** | Rest: 0.50 duration against need + 0.20 efficiency + 0.20 deep and REM share + 0.10 consistency | A power of asleep/need plus consistency ([`sleep_performance`](re/score_formulas.py)) | 10.6 → **1.6** points |
+| **Sleep need** | 8 h (raised for long sleepers) plus 55 % of unmet need carried forward | Baseline + debt + strain need − nap. Strain need is a logistic, exact to about 1 ms; debt is 1/2 or 9/14 of the last scored shortfall, capped at 7,668,000 ms ([`debt_ms`, `strain_need_ms`](re/score_formulas.py)) | 15.6 → **2.9** min |
+| **Day strain** | Edwards TRIMP on 50–90 % HRR zones, then 100 · ln(TRIMP + 1) / ln 7201 | Exponential load on heart-rate reserve, plus muscular load for lifting and skiing sessions over 12 minutes ([`day_strain`](re/score_formulas.py)) | 2.37 → **0.19**; 2.13 → **0.12** without skiing or weightlifting |
 | **Workout zones** | 50/60/70/80/90 % of maximum HR | 40/60/70/80/90 % of heart-rate reserve, frozen before the workouts it was tested on ([ZR-1, `re/hrr_zones.py`](re/hrr_zones.py)) | 62.1 % → **3.6 %** of workout time in another zone (21 workouts); the frozen 99 % per-workout bar holds on 4 of 21 |
 
 Rules and constants, with what was tried and ruled out: [re/SCORE_MODELS.md](re/SCORE_MODELS.md). Evidence:
@@ -72,11 +73,12 @@ A second WHOOP wearer tested these formulas on 660 cycles of their own ([issue #
 - **Carried over to them:** the zone edges at 40/60/70/80/90 % of heart-rate reserve, and sleep need as baseline + strain + debt − nap.
 - **Did not carry over:** our constants. As shipped, recovery was 11.9 points off, sleep performance 4.3 and day strain 1.48.
   Refitted to them: 9.8, 2.1 and 1.43.
-- **Their recovery formula works here.** With their constants, fitted on them alone, it lands 3.2 points from WHOOP on 21 of our
-  nights (16 within 3), against 7.6 for ours (7 within 3). On the 9 nights ours had not seen: 3.1 against 12.1. It compares HRV with
-  the medians of the last 7 and 30 nights and adds HRV variability; it does not use resting HR.
+- **Their recovery formula works here,** with their constants, fitted on them alone: 3.2 points from WHOOP on 21 of our nights given
+  WHOOP's sleep score, 16 within 3. Our own earlier formula was 7.6 off. It is now [`recovery`](re/score_formulas.py).
+- **Their strain curve is the base of our day strain.** It leaves muscular load out, which this repository adds.
+- **Not tested on them yet:** the strain-need logistic, the debt switch and the muscular load.
 
-Reproduce with [`re/second_wearer.py`](re/second_wearer.py). Two wearers, one direction: neither formula is settled.
+Reproduce with [`re/second_wearer.py`](re/second_wearer.py).
 
 ### Sync and protocol
 
@@ -134,14 +136,15 @@ flowchart LR
   RR --> HRV["HRV (RMSSD)"]
   HR --> RHR["Resting HR"]
   HR --> SLEEP["Sleep period<br/>(band state)"]
-  HR --> STRAIN["Day strain<br/>(DS-E)"]
+  HR --> STRAIN["Day strain<br/>(heart-rate reserve<br/>+ muscular load)"]
   HR --> ZONES["Workout zones<br/>(% of HR reserve)"]
   STRAIN --> NEED["Sleep need<br/>baseline + debt + strain − nap"]
   SLEEP --> NEED
   SLEEP --> SP["Sleep performance<br/>(SP-C2)"]
   NEED --> SP
-  HRV --> REC["Recovery<br/>(REC-L)"]
-  RHR --> REC
+  HRV --> REC["Recovery<br/>(HRV against<br/>7 and 30 nights)"]
+  RHR --> STRAIN
+  RHR --> ZONES
   SP --> REC
 ```
 
@@ -277,10 +280,8 @@ otherwise; the last column names the scope still to cover. Item numbers stay sta
 | D7 | Skin temperature, R18 `u16@73 / 100 °C` | Agrees across three sources; 0.10 °C from WHOOP, r = 0.89, on 29 nights (§18) | Firmware other than 50.37–50.43 |
 
 Settled earlier and listed under [Evidence levels for the protocol](#evidence-levels-for-the-protocol): R-R in milliseconds (§8), the GET_DATA_RANGE
-newest-page clock (§3), and that WHOOP computes its scores on its servers (§3). The score model itself is Measured, out-of-sample
-and closer to WHOOP than NOOP on the mean of every score ([above](#what-noop-does-today-and-what-this-repository-adds)). It now has
-27 to 31 nights, but frozen recovery holds on 1 of 9 unseen nights and its constants did not carry over to a second wearer, so no
-formula is settled.
+newest-page clock (§3), that WHOOP computes its scores on its servers (§3), and the strain part of sleep need (§18). The rest of the
+score model is Measured and closer to WHOOP than NOOP on the mean of every score ([above](#what-noop-does-today-and-what-this-repository-adds)).
 
 ### Tested, did not hold
 
@@ -318,9 +319,9 @@ formula is settled.
 
 | Item | Current state | What settles it |
 |---|---|---|
-| Which debt factor applies, 1/2 or 9/14 | Shortfall and cap exact on every night; REM, stage shares, strain and earlier debt do not separate the two | More nights where the factor changes |
+| When debt is 1/2 and when 9/14 | "9/14 from the seventh night on, when the last sleep score was 77 or more" is right on 22 of 22 deciding nights of one wearer; it was found on 19 of them and right on the 3 kept apart | The same rule on a second wearer |
 | Stress from heart rate | Not attempted standalone; WHOOP's sleep stress is in the app only | Owner-logged stress minutes as labels |
-| The 27-night bar for a score model | Reached: 27 to 31 nights. No formula passes on nights it had not seen, or on a second wearer with the same constants | A frozen formula that holds on both |
+| The 27-night bar for a score model | Reached: 27 to 31 nights. The strain part of sleep need is Proven. Recovery works on two wearers; day strain has one wearer and 9 days with lifting or skiing | Day strain and the debt switch on a second wearer |
 
 ### Evidence levels for the protocol
 
@@ -376,7 +377,7 @@ out what only an app has.
 | Device-family table incl. battery-pack service | ✅ | partial | `1150…` listed as unsupported |
 | Machine-readable schema with evidence per fact | ✅ | — | ✅ (no per-fact source) |
 | Python + Swift + Kotlin with enforced parity | ✅ | Rust + Swift | Swift + Kotlin |
-| Score formulas checked against WHOOP's own values | ✅ out-of-sample, closer than NOOP on the mean of every score ([above](#what-noop-does-today-and-what-this-repository-adds)) | — | own scorers (Charge, Effort, Rest) |
+| Score formulas checked against WHOOP's own values | ✅ closer than NOOP on the mean of every score ([above](#what-noop-does-today-and-what-this-repository-adds)) | — | own scorers (Charge, Effort, Rest) |
 | WHOOP's workout zones (% of heart-rate reserve from 40 %) | ✅ | — | % of max HR from 50 % |
 | BLE client, storage, UI | — (out of scope) | ✅ | ✅ |
 

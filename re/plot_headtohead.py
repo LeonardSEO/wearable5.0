@@ -27,7 +27,7 @@ def main() -> None:
     d = json.load(open(a.data))
     need = d["need_whoop_mean_min"]
     rows = (  # label, scale note, NOOP %, ours %, NOOP raw, ours raw
-        ("Recovery", "points of 100", d["rec_noop_own_rest"]["mean"], d["rec_ours"]["mean"], None, 1),
+        ("Recovery", "points of 100, after ten nights", d["rec_noop_late"]["mean"], d["rec_ours_late"]["mean"], None, 1),
         ("Sleep performance", "points of 100", d["sp_noop"]["mean"], d["sp_ours"]["mean"], None, 1),
         ("Day strain", "of the 0–21 scale", d["strain_noop"]["mean"] / 21 * 100, d["strain_ours"]["mean"] / 21 * 100,
          "{:.2f}", 21 / 100),
@@ -44,7 +44,7 @@ def main() -> None:
            '<style>text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif}</style>',
            f'<text x="24" y="36" font-size="20" font-weight="600" fill="{INK}">How far each score lands from WHOOP</text>',
            f'<text x="24" y="59" font-size="13" fill="{MUTED}">WHOOP is the zero line. Mean distance on the same nights, as % of each '
-           f'score\'s scale. NOOP main {d["noop_commit"]}; ours out-of-sample.</text>']
+           f'score\'s scale. NOOP main {d["noop_commit"]}.</text>']
     axis_top, axis_bot = TOP - 22, TOP + ROW_H * len(rows) - 14
     for t in range(0, int(AXIS_MAX) + 1, 5):
         x = x_of(t)

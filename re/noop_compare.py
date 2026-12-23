@@ -14,8 +14,9 @@ Choices fixed before the first run (tier a: WHOOP's measured inputs go into both
   and with WHOOP's sleep performance. WHOOP's consistency into Rest and WHOOP's maximum HR into the zones favour NOOP.
 - Sleep need: each side its own model. Both start from zero debt, skip days without a sleep record, get the same naps and
   leave out the first WARMUP nights. Ours chains baseline + debt + recent-strain need - nap asleep from its own previous need.
-- Every number of ours is out-of-sample: leave-one-out with the constants refitted per fold, or a rule frozen before the data
-  (the zone rule ZR-1 before the later workouts). NOOP never saw this data either.
+- Ours: sleep score and day strain are leave-one-out with the fitted constants refitted per fold; recovery uses constants of another
+  wearer; the zone rule ZR-1 was frozen before the later workouts. The baseline line and debt switch of sleep need were found on
+  these nights. NOOP never saw this data.
 """
 from __future__ import annotations
 
@@ -30,21 +31,22 @@ import subprocess
 import sys
 from collections import defaultdict
 
-import numpy as np
-from scipy.optimize import least_squares
+from scipy.optimize import least_squares, minimize_scalar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from hrr_zones import ZONE_KEYS, zone_seconds  # noqa: E402
-from score_formulas import baseline_ms, debt_ms, sleep_performance, strain_need_ms  # noqa: E402
+from score_formulas import (activity_strain, baseline_ms, cardio_load, debt_ms, recovery, sleep_performance,  # noqa: E402
+                            strain_from_load, strain_need_ms)
 
 BINARY = os.path.join(HERE, "noop_scores", ".build", "release", "noop-scores")
 WARMUP = 3            # nights not scored for sleep need and sleep score while both debt models start from zero
 FIRST_RECOVERY = 4    # WHOOP calibrates the first recoveries; scoring starts after them
 ZR1_REST = 58         # zone rule ZR-1, frozen on the workouts before ZR1_FROZEN_UTC (re/hrr_zones.py)
 ZR1_FROZEN_UTC = "2026-11-05T18:00:00+00:00"
-MUSCULAR = {"skiing", "weightlifting"}   # DS-E is a cardio-load formula; cycles with these sports are reported apart
-HRV_PRIOR, HRV_PRIOR_WEIGHT = 103.2555, 5.0265
+MUSCULAR = {"skiing", "weightlifting"}   # these add muscular load; cycles with them are also reported apart
+WITHHELD_WORKOUTS = 5
+RECOVERY_HISTORY = 10  # earlier nights the recovery formula is meant to have
 
 
 def parse(t: str) -> dt.datetime:
@@ -126,6 +128,8 @@ def main() -> None:
                        "creditedSleepMin": (asleep(s) + nap_after.get(s["id"], 0)) / 60000})
     rhr_at = {s["start"][:16]: rec[s["id"]]["resting_heart_rate"] for s in mains if s["id"] in rec}
     peak = max(hr.values())
+    resting = lambda t: st.mean([rec[s["id"]]["resting_heart_rate"] for s in mains
+                                 if s["id"] in rec and parse(s["start"]).timestamp() <= t + 120][-28:])
     cyc_in, cyc_rows = [], []
     for c in cycles:
         if not c.get("end"):
@@ -136,7 +140,9 @@ def main() -> None:
             continue
         sports = {w["sport_name"] for w in api["workouts"] if c["start"] <= w["start"] < c["end"]}
         cyc_in.append({"hr": [[t, hr[t]] for t in inside], "restingHR": rhr_at.get(c["start"][:16]), "maxHR": peak})
-        cyc_rows.append({"start": c["start"], "strain": c["score"]["strain"], "muscular": bool(sports & MUSCULAR),
+        cyc_rows.append({"start": c["start"], "end": c["end"], "strain": c["score"]["strain"], "muscular": bool(sports & MUSCULAR), "rest": resting(b0),
+                         "sessions": [(parse(w["end"]) - parse(w["start"])).total_seconds() / 60 for w in api["workouts"]
+                                      if c["start"] <= w["start"] < c["end"] and w["sport_name"] in MUSCULAR],
                          "minutes": [minute_hr[m] for m in range(int(b0) // 60, int(b1) // 60) if m in minute_hr]})
     wk_in, wk_rows = [], []
     for w in sorted(api["workouts"], key=lambda w: w["start"]):
@@ -145,7 +151,7 @@ def main() -> None:
         if sec is None:
             continue
         wk_in.append({"hr": [[t, hr[t]] for t in sec], "maxHR": max_hr})
-        wk_rows.append({"start": w["start"], "hrs": [hr[t] for t in sec], "duration": b1 - b0,
+        wk_rows.append({"start": w["start"], "strain": w["score"]["strain"], "muscular": w["sport_name"] in MUSCULAR, "rest": resting(b0), "hrs": [hr[t] for t in sec], "duration": b1 - b0,
                         "whoop": [w["score"]["zone_durations"][k] / 1000 for k in ZONE_KEYS],
                         "unseen": parse(w["start"]) >= parse(ZR1_FROZEN_UTC)})
     out = json.loads(subprocess.run([BINARY], input=json.dumps({"nights": nights, "cycles": cyc_in, "workouts": wk_in}),
@@ -153,11 +159,11 @@ def main() -> None:
 
     # ---- our side: sleep need chained from our own previous need
     need, prev = [], None
-    for s in mains:
+    for i, s in enumerate(mains):
         on = parse(s["start"])
         c = [c for c in cycles if c.get("end") and abs(parse(c["end"]).timestamp() - on.timestamp()) < 120]
         sn = strain_need_ms(c[0]["score"]["strain"]) if c else s["score"]["sleep_needed"]["need_from_recent_strain_milli"]
-        debt = debt_ms(prev[0], asleep(prev[1]), prev[1]["score"]["stage_summary"]["total_rem_sleep_time_milli"]) if prev else 0
+        debt = debt_ms(prev[0], asleep(prev[1]), sleep_performance(asleep(prev[1]), prev[0], prev[1]["score"]["sleep_consistency_percentage"]), i) if prev else 0
         n = baseline_ms(on) + debt + sn - (nap_after.get(prev[1]["id"], 0) if prev else 0)
         need.append(n)
         prev = (n, s)
@@ -193,28 +199,11 @@ def main() -> None:
     res["sp_ours"] = summary("ours SP-C2 on our own need, leave-one-out", sp_loo(own)(scored), 2)
     res["sp_ours_whoop_need"] = summary("ours SP-C2 on WHOOP's need, leave-one-out, every night", sp_loo(whoops)(range(len(mains))), 2)
 
-    # recovery: REC-L without stress input, sleep score from our own need (frozen SP-C2)
+    # recovery: whoop-formulas, no constant fitted on these nights; sleep score from our own need (SP-C2 as frozen)
     rows = [(s, rec[s["id"]]) for s in mains if s["id"] in rec]
     own_sp = {s["id"]: sleep_performance(asleep(s), need[i], cons[i]) for i, s in enumerate(mains)}
-    y = np.array([r["recovery_score"] for _, r in rows])
-
-    def rec_pred(p, free):
-        c_, a_, b_, d_ = p[:4]
-        m0, w = (abs(p[4]), abs(p[5])) if free else (HRV_PRIOR, HRV_PRIOR_WEIGHT)
-        out_ = []
-        for i, (s, r) in enumerate(rows):
-            h = [x["hrv_rmssd_milli"] for _, x in rows[:i]]
-            sps = [own_sp[x["id"]] for x, _ in rows[:i]]
-            base = math.exp((w * math.log(m0) + sum(map(math.log, h))) / (w + len(h)))
-            ref = sum(sps) / len(sps) if sps else own_sp[s["id"]]
-            z = c_ + a_ * math.log(r["hrv_rmssd_milli"] / base) + b_ * (own_sp[s["id"]] - ref) / 10 - d_ * (r["resting_heart_rate"] - 60)
-            out_.append(100 / (1 + math.exp(-max(min(z, 30), -30))))  # REC-L, re/score_formulas.py
-        return np.array(out_)
-
-    def rec_loo(free):
-        x0 = [1.6, 2.5, 0.2, 0.11] + ([103.0, 5.0] if free else [])
-        fit = lambda keep: least_squares(lambda p: (rec_pred(p, free) - y)[keep], x0, max_nfev=20000).x
-        return [(rec_pred(fit([j for j in range(len(rows)) if j != i]), free)[i], y[i]) for i in range(FIRST_RECOVERY, len(rows))]
+    ours_rec = [(recovery([x["hrv_rmssd_milli"] for _, x in rows[:i]], r["hrv_rmssd_milli"], own_sp[s["id"]],
+                          s["score"]["sleep_consistency_percentage"]), r["recovery_score"]) if i > 1 else None for i, (s, r) in enumerate(rows)]
 
     whoop_rec = {s["id"]: r["recovery_score"] for s, r in rows}
     idx_rec = [mains.index(s) for s, _ in rows][FIRST_RECOVERY:]
@@ -223,34 +212,49 @@ def main() -> None:
                                        [(out["chargeOwnRest"][i], whoop_rec[mains[i]["id"]]) for i in idx_rec if out["chargeOwnRest"][i] is not None], 3)
     res["rec_noop_whoop_sp"] = summary("NOOP Charge with WHOOP's sleep performance",
                                        [(out["charge"][i], whoop_rec[mains[i]["id"]]) for i in idx_rec if out["charge"][i] is not None], 3)
-    res["rec_ours"] = summary("ours REC-L, leave-one-out, 4 constants refitted per fold", rec_loo(False), 3)
-    res["rec_ours_strict"] = summary("ours REC-L, leave-one-out, all 6 constants refitted", rec_loo(True), 3)
+    res["rec_ours"] = summary("ours: whoop-formulas, never fitted on this wearer", ours_rec[FIRST_RECOVERY:], 3)
+    late = [i for i in idx_rec if rows.index((mains[i], rec[mains[i]["id"]])) >= RECOVERY_HISTORY]
+    print(f"Recovery (points), nights with {RECOVERY_HISTORY} or more earlier ones:")
+    res["rec_noop_late"] = summary("NOOP Charge with its own Rest (app path)",
+                                   [(out["chargeOwnRest"][i], whoop_rec[mains[i]["id"]]) for i in late if out["chargeOwnRest"][i] is not None], 3)
+    res["rec_ours_late"] = summary("ours: whoop-formulas, never fitted on this wearer", ours_rec[RECOVERY_HISTORY:], 3)
 
-    # day strain: DS-E nested leave-one-out (threshold chosen inside each fold)
-    def ds(p, mins, t):
-        return p[0] * max(sum(math.exp(p[2] * (h - 100)) for h in mins if h >= t), 1e-9) ** p[1]
-
+    # day strain: gate, free minutes and load per minute refitted without the scored cycle and its workouts
     def ds_loo(sel):
-        sel = list(sel)
         res_ = []
         for i in sel:
-            train = [j for j in sel if j != i]
-            best = None
-            for t in range(88, 101):
-                f = least_squares(lambda p: [ds(p, cyc_rows[j]["minutes"], t) - cyc_rows[j]["strain"] for j in train],
-                                  [0.78, 0.41, 0.065], max_nfev=5000)
-                if best is None or (f.fun ** 2).sum() < best[0]:
-                    best = ((f.fun ** 2).sum(), f.x, t)
-            res_.append((ds(best[1], cyc_rows[i]["minutes"], best[2]), cyc_rows[i]["strain"]))
+            c = cyc_rows[i]
+            train = [x for x in cyc_rows if x is not c and not x["muscular"]]
+            gate = minimize_scalar(lambda g: sum((strain_from_load(cardio_load(x["minutes"], x["rest"], max_hr, g)) - x["strain"]) ** 2
+                                                 for x in train), bounds=(0.2, 0.45), method="bounded").x
+            # what a lifting or skiing workout scores above its heart rate, in load units, at this fold's gate
+            lifts = [(w["duration"] / 60, math.expm1((w["strain"] - 3.756623) / 8.531223) / 0.010644
+                      - cardio_load(w["hrs"], w["rest"], max_hr, gate) / 60)
+                     for w in wk_rows if w["muscular"] and not c["start"] <= w["start"] < c["end"]]
+            best = (float("inf"), 0, 0.0)
+            for free in range(46):
+                x = [max(0, d - free) for d, _ in lifts]
+                xx = sum(v * v for v in x)
+                slope = max(0.0, sum(v * e for v, (_, e) in zip(x, lifts)) / xx) if xx else 0.0
+                best = min(best, (sum((slope * v - e) ** 2 for v, (_, e) in zip(x, lifts)), free, slope))
+            muscle = best[2] * sum(max(0, d - best[1]) for d in c["sessions"])
+            res_.append((strain_from_load(cardio_load(c["minutes"], c["rest"], max_hr, gate) + muscle), c["strain"]))
         return res_
 
     effort = [(e * 21 / 100, c["strain"]) for c, e in zip(cyc_rows, out["effort"]) if e is not None]
     cardio = [i for i, c in enumerate(cyc_rows) if not c["muscular"]]
     print("Day strain (WHOOP 0-21; NOOP's Effort x 21/100):")
     res["strain_noop"] = summary("NOOP Effort, every cycle", effort, 0.3)
-    res["strain_ours"] = summary("ours DS-E, nested leave-one-out, every cycle", ds_loo(range(len(cyc_rows))), 0.3)
+    res["strain_ours"] = summary("ours DS-M, leave-one-out, every cycle", ds_loo(range(len(cyc_rows))), 0.3)
     res["strain_noop_cardio"] = summary("NOOP Effort, cycles without skiing or weightlifting", [effort[i] for i in cardio], 0.3)
-    res["strain_ours_cardio"] = summary("ours DS-E, nested leave-one-out, same cycles", ds_loo(cardio), 0.3)
+    res["strain_ours_cardio"] = summary("ours DS-M, leave-one-out, same cycles", ds_loo(cardio), 0.3)
+
+    held = wk_rows[-WITHHELD_WORKOUTS:]
+    print("Workout strain, the last workouts, withheld when the constants were fitted:")
+    rest_of = lambda w: (w["rest"], max_hr)
+    res["workout_cardio_only"] = summary("the same curve without muscular load",
+                                         [(strain_from_load(cardio_load(w["hrs"], *rest_of(w), 0.31265) / 60), w["strain"]) for w in held], 0.3)
+    res["workout_ours"] = summary("ours, constants as frozen", [(activity_strain(w["hrs"], *rest_of(w), w["muscular"]), w["strain"]) for w in held], 0.3)
 
     print(f"Workout zones (% of the workout in a different zone than WHOOP; maximum HR {max_hr} for both):")
     for tag, unseen in (("workouts after ZR-1 was frozen", True), ("workouts ZR-1 was chosen on", False)):
