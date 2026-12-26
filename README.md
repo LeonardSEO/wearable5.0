@@ -127,6 +127,28 @@ Use the [code examples](#getting-started) to turn Bluetooth notifications into h
 The decoders share test vectors, and the Python corpus tests cover 31,489 frames. For WHOOP 4.0, see
 [johnmiddleton12/wearable](https://github.com/johnmiddleton12/wearable).
 
+### LOOPØ, an open band (preview)
+
+[LOOPØ](https://github.com/Het-Bhavsar/loop0) is an open design for a band like the WHOOP 5.0. No band has been built yet. The Python package already
+reads its data, tested only on its simulator with made-up signals ([`whoop5.loop0`](python/whoop5/loop0.py), protocol 5). LOOPØ's own SDK does the connecting:
+
+```python
+from loop0 import Band, BleTransport               # LOOPØ's SDK
+from whoop5 import loop0 as adapter
+from whoop5.experimental import sleep_periods
+
+async with Band(BleTransport()) as band:
+    adapter.check_protocol(await band.info())
+    rows = adapter.minutes(await band.sync())      # heart rate, HRV, skin temperature, asleep
+nights = sleep_periods(adapter.as_r18(rows), flag_delay_s=0)  # the WHOOP strap's delay does not apply
+```
+
+- **Runs on the simulator:** sleep periods, nightly HRV, skin temperature, heart rate at rest from raw light, and the inputs for day strain and sleep performance.
+- **Not there:** SpO₂ (LOOPØ has the LEDs but no firmware for it) and breathing rate (it sends no R-R intervals).
+- **Not tested:** any value on a wrist. The score constants are fitted on WHOOP data.
+
+Check it against a LOOPØ checkout with [`re/loop0_check.py`](re/loop0_check.py).
+
 ## At a glance
 
 How close do the models get to WHOOP? On one wearer's data, they had lower mean error than
