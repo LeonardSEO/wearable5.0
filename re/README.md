@@ -19,6 +19,7 @@ demand into `re/corpus/` (gitignored); only scripts and results are committed.
 | `export_diff.py` | What changed between two WHOOP exports: cycles added, removed or rescored | table on stdout |
 | `hrr_zones.py` | WHOOP's zones as heart rate reserve from raw HR, and which load fits strain | zone seconds and fits on stdout |
 | `loop0_check.py` | Whether our metrics and score formulas run on a LOOPØ band, using its simulator | sleep, HRV, skin temperature, pulse and scores on stdout; `--fixture` rewrites the unit test's recording |
+| `loop0_wrist_check.py` | How LOOPØ's pulse and RMSSD code does on light recorded by a WHOOP 5.0 ([loop0 issue 4](https://github.com/Het-Bhavsar/loop0/issues/4)) | aggregates on stdout |
 | `whoop_api_fetch.py` | Save your own data from WHOOP's official developer API, read-only, untouched | JSON per run, outside git |
 | `api_checks.py` | Check the sleep-need rules and the formulas in use against an API snapshot, and print the next night's debt | hits per rule on stdout |
 | `verify_findings.py` | Recompute every claim from the export and API, and fail if one no longer holds | pass or fail per claim, counts only |
