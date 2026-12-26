@@ -29,6 +29,10 @@ class ValidateOwnStrapTest(unittest.TestCase):
         whoop = [{"onset": 1000 + 2 * 3600 + 60}, {"onset": 50000}]
         self.assertEqual(v.pair(ours, whoop), [(ours[1], whoop[0])])
 
+    def test_refit_error_takes_the_delay_from_the_other_half(self):
+        self.assertEqual(v.refit_error([14, 14, 14, 15, 15, 15]), 1)
+        self.assertIsNone(v.refit_error([14]))
+
     def test_verdicts_follow_the_fixed_criteria(self):
         self.assertEqual(v.verdict("spo2", 0.8), "PASS")
         self.assertEqual(v.verdict("spo2", 1.2), "FAIL")

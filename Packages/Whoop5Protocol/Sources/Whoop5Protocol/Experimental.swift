@@ -73,15 +73,19 @@ public enum Whoop5Experimental {
     public struct SleepPeriod: Equatable {
         public let onsetUnix: UInt32, offsetUnix: UInt32, durationS: Int, asleepS: Int, records: Int
         public let hrMin: Int?, hrMean: Double?
+        /// onsetUnix less the strap's delay in raising SLEEP; everything else starts at onsetUnix.
+        public let fellAsleepUnix: UInt32
     }
 
     /// Sleep periods from the R18 band state (**experimental**). A second is asleep when bandState is SLEEP;
     /// the flag is smoothed by a majority vote over a centred `smoothS` window (by time), smoothed-asleep
     /// seconds closer than `maxGapS` form one period, and periods shorter than `minDurationS` are dropped.
     /// HR min/mean are over all records inside the period with a valid HR (25-230). The band state is the
-    /// strap's motion/rest flag, not a validated sleep/wake classifier. Twin of `sleep_periods`.
+    /// strap's motion/rest flag, not a validated sleep/wake classifier. It rises about 14.1 min
+    /// after WHOOP's sleep onset (FINDINGS §18); fellAsleepUnix takes `flagDelayS` off, but not before the first
+    /// record or the end of the previous period. Twin of `sleep_periods`.
     public static func sleepPeriods(_ records: [(RecordHeader, R18)], smoothS: Int = 300, maxGapS: Int = 600,
-                                    minDurationS: Int = 1200) -> [SleepPeriod] {
+                                    minDurationS: Int = 1200, flagDelayS: Int = 846) -> [SleepPeriod] {
         var seen = Set<UInt32>()
         var rows: [(t: Int, asleep: Bool, hr: Int)] = []
         for (h, r) in records.sorted(by: { $0.0.unix < $1.0.unix }) where seen.insert(h.unix).inserted {
@@ -104,13 +108,17 @@ public enum Whoop5Experimental {
                 spans.append((r.t, r.t))
             }
         }
+        var before = Int.min
         return spans.compactMap { start, end in
+            let fellAsleep = rows.first { $0.t >= start - flagDelayS && $0.t > before }!.t
+            before = end
             guard end - start + 1 >= minDurationS else { return nil }
             let inside = rows.filter { start <= $0.t && $0.t <= end }
             let hrs = inside.map(\.hr).filter { (25...230).contains($0) }
             return SleepPeriod(onsetUnix: UInt32(start), offsetUnix: UInt32(end), durationS: end - start + 1,
                                asleepS: inside.filter(\.asleep).count, records: inside.count, hrMin: hrs.min(),
-                               hrMean: hrs.isEmpty ? nil : Double(hrs.reduce(0, +)) / Double(hrs.count))
+                               hrMean: hrs.isEmpty ? nil : Double(hrs.reduce(0, +)) / Double(hrs.count),
+                               fellAsleepUnix: UInt32(fellAsleep))
         }
     }
 

@@ -40,6 +40,12 @@ class ExperimentalTest {
         assertEquals(listOf(1700, 1640, 1700, 48), listOf(p[0].durationS, p[0].asleepS, p[0].records, p[0].hrMin))
         assertEquals(52.63802236609771, p[0].hrMean!!, 1e-9)
         assertEquals(emptyList(), Whoop5Experimental.sleepPeriods(emptyList()))
+        fun fell(delay: Int) =
+            Whoop5Experimental.sleepPeriods(night(), minDurationS = 1000, flagDelayS = delay).map { it.fellAsleepUnix }
+        assertEquals(listOf(10200L, 12800L), fell(100))
+        assertEquals(listOf(10000L, 12000L), fell(1000)) // first record, end of the previous period
+        assertEquals(listOf(10000L, 12054L), fell(846))
+        assertEquals(10000L, p[0].fellAsleepUnix)
     }
 
     @Test fun respiratoryRate() {

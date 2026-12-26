@@ -191,6 +191,13 @@ final class ParityTests: XCTestCase {
                        [10300, 11999, 1700, 1640, 1700, 48])
         XCTAssertEqual(q.hrMean!, 52.63802236609771, accuracy: 1e-9)
         XCTAssertEqual(Whoop5Experimental.sleepPeriods([]), [])
+        func fell(_ delay: Int) -> [UInt32] {
+            Whoop5Experimental.sleepPeriods(Self.night(), minDurationS: 1000, flagDelayS: delay).map(\.fellAsleepUnix)
+        }
+        XCTAssertEqual(fell(100), [10200, 12800])
+        XCTAssertEqual(fell(1000), [10000, 12000])  // first record, end of the previous period
+        XCTAssertEqual(fell(846), [10000, 12054])
+        XCTAssertEqual(q.fellAsleepUnix, 10000)
     }
 
     func testExperimentalRespiratoryRate() {
@@ -220,7 +227,7 @@ final class ParityTests: XCTestCase {
                        accuracy: 1e-9)
         let periods = [(10000, 10999), (11000, 11999)].map {
             Whoop5Experimental.SleepPeriod(onsetUnix: UInt32($0.0), offsetUnix: UInt32($0.1), durationS: 1000,
-                                           asleepS: 0, records: 0, hrMin: nil, hrMean: nil)
+                                           asleepS: 0, records: 0, hrMin: nil, hrMean: nil, fellAsleepUnix: UInt32($0.0))
         }
         let n = Whoop5Experimental.skinTempBaseline(Self.night(), periods: periods)
         XCTAssertEqual(n[0].meanC!, 33.045, accuracy: 1e-9)

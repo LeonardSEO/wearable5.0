@@ -203,7 +203,7 @@ def night_metrics(r18: list[dict]) -> list[dict]:
                if len(h := [r["heart_rate"] for r in b if 25 <= (r.get("heart_rate") or 0) <= 230]) >= 150]
         rm5 = [v for b in by5.values() if (v := rmssd_ms([x for r in b for x in (r.get("rr_ms") or [])])) is not None]
         temps = [r["skin_temp_c"] for r in inside if r.get("skin_temp_c")]
-        out.append({"onset": onset, "wake": g[-1]["offset_unix"], "hours": round(sum(p["duration_s"] for p in g) / 3600, 2),
+        out.append({"onset": onset, "fell_asleep": g[0]["fell_asleep_unix"], "wake": g[-1]["offset_unix"], "hours": round(sum(p["duration_s"] for p in g) / 3600, 2),
                     "spo2": sum(win) / len(win) if win else None, "spo2_windows": len(win),
                     "resp_rate": median(rates) if rates else None, "resting_hr": min(hr5) if hr5 else None,
                     "hrv": median(rm5) if rm5 else None, "skin_temp": sum(temps) / len(temps) if temps else None})
@@ -246,6 +246,12 @@ def pair(ours: list[dict], whoop: list[dict], max_gap_s: int = 3 * 3600) -> list
         if best and abs(best["onset"] - w["onset"]) <= max_gap_s:
             pairs.append((best, w))
     return pairs
+
+
+def refit_error(late: list[float]) -> float | None:
+    """Median absolute error once a constant delay is taken off, with the delay from the other half of the nights."""
+    a, b = late[:len(late) // 2], late[len(late) // 2:]
+    return median([abs(x - median(b)) for x in a] + [abs(x - median(a)) for x in b]) if a else None
 
 
 def pearson(xs, ys):
@@ -323,6 +329,9 @@ def run(folder: str, api: str | None = None) -> dict:
         diffs = [abs(o[which] - w[which]) / 60 for o, w in pairs if w[which]]
         v = median(diffs) if diffs else None
         c[key] = {"nights": len(diffs), "median_abs_min": v, "verdict": verdict(key, v, len(diffs) >= MIN_NIGHTS)}
+    if pairs:  # the verdict stays on the flag itself; these show the error once its delay is taken off
+        c["sleep_onset"]["fell_asleep_median_abs_min"] = median([abs(o["fell_asleep"] - w["onset"]) / 60 for o, w in pairs])
+        c["sleep_onset"]["other_half_delay_median_abs_min"] = refit_error([(o["onset"] - w["onset"]) / 60 for o, w in pairs])
     for key in ("spo2", "resp_rate", "resting_hr", "hrv", "skin_temp"):
         xy = [(o[key], w[key]) for o, w in pairs if o[key] is not None and w[key] is not None]
         xs, ys = [a for a, _ in xy], [b for _, b in xy]

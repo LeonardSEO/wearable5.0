@@ -41,7 +41,7 @@ exist but the bar fixed in advance (`CRITERIA` in `re/validate_own_strap.py`, 5 
 | Respiratory rate from R-R | Proven | 0.17 per min, r = 0.86, 31 nights, §18 | own strap |
 | HRV (RMSSD) | Proven | 1.69 ms, r = 0.91, 31 nights, §18 | own strap |
 | Skin temperature | Proven | 0.10 °C, r = 0.89, 29 nights, §18 | own strap |
-| Sleep onset | Proven | 14.2 min median, 31 nights; on 29 of them the lag is a near-constant 14.1 min (SD 1.8), on 2 it is 38 and 51 min, §18 | own strap |
+| Sleep onset | Proven | 0.6 min median once the strap's 14.1 min delay is taken off, 31 nights; 0.8 with the delay taken from the other half of the nights; 3 nights stay more than 5 min off, at most 37, §18 | own strap |
 | R26 heart rate, on accepted bursts | Proven asleep | 1.85 bpm on 862 of 2,585 bursts, 6.84 for a shuffled control, §16, §18 | own strap |
 | R26 heart rate awake and moving | Failed | motion noise, §16 | own strap |
 | R20 heart rate outside one resting session | Failed | 12–28 bpm off, §14 | corpus |
@@ -303,6 +303,7 @@ second one (`re/results/r20_config_bursts.txt`).
 run on the captured night and cross-checked against numpy/scipy:
 
 - **`sleep_periods`**: band state SLEEP, 300 s majority smoothing, gaps ≤ 600 s merged, ≥ 20 min kept.
+  `fell_asleep_unix` takes the flag's 14.1 min delay off (§18).
   One period of 5.16 h (the capture starts already asleep, so onset = capture start; offset ~1 min after
   the last SLEEP second), 99.7 % SLEEP inside, HR mean 52.0 bpm, minimum 40 bpm (single second).
 - **`respiratory_rate`**: per 60 s of R-R, a direct-DFT spectrum of the tachogram, f²-weighted, peak in
@@ -465,13 +466,18 @@ WHOOP's naps are left out. `python re/validate_own_strap.py <strap data> --api=<
 | Respiratory rate from R-R | 0.17 per min | 0.86 | meets |
 | HRV (median 5-minute RMSSD) | 1.69 ms | 0.91 | meets |
 | Skin temperature (29 nights) | 0.10 °C | 0.89 | meets |
-| Sleep onset | median 14.2 min | | meets |
+| Sleep onset, from the SLEEP flag | median 14.2 min | | meets |
+| Sleep onset, less the flag's delay | median 0.6 min | | meets |
 | Wake time | median 9.8 min | | meets |
 | Resting heart rate | 4.71 bpm too low | 0.82 | **misses** ≤ 3 bpm |
 
 - **The 5-night failures were small samples.** On 5 nights WHOOP's SpO₂ hardly varied (spread 1.35 %), so the trend check could not
   pass; byte 42 ranked first there by chance. A test registered before this run required byte 42 to rank first on the nights after
   the export: byte 82 ranked first (now on 28 such nights, r = 0.94), so byte 42 is ruled out.
+- **Sleep onset is late by a fixed delay.** The strap raises SLEEP about 14.1 min after WHOOP's onset. `sleep_periods` now gives
+  `fell_asleep_unix`, which takes it off. The delay came from these same nights, so it was also tested with the value from one half of
+  the nights on the other half: 0.8 min median. The longest misses are nights where the flag itself came 38 and 51 min late. HRV,
+  temperature and heart rate still start at the flag. One wearer; naps untested. Reproduce with `re/validate_own_strap.py`.
 - **Wake time** passes because split nights now count as one. Four nights miss by more than 30 min: 50 and 57 min on the 3 nights
   before firmware 50.43.2, and two more after it; on the 28 nights after it the median is 8.9 min and the largest 41 min.
 - **Resting HR** fails on the bar but is a steady offset: on firmware 50.43.2 and later (28 nights) it reads 4.8 bpm low with an SD of 1.3.

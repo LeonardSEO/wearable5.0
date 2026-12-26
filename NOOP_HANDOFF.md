@@ -65,7 +65,7 @@ WHOOP's side from its official API).
 | HRV (RMSSD) | 1.69 ms mean off, r = 0.91 | Proven on 31 nights | `HRVAnalyzer` |
 | Respiratory rate from R-R | 0.17 per min mean off, r = 0.86 | Proven on 31 nights | `SleepStager.respRateFromRR` |
 | Skin temperature | 0.10 °C mean off, r = 0.89 | Proven on 29 nights | skin-temperature path in `AnalyticsEngine` |
-| Sleep onset from band state | 14.2 min median off; on 29 of 31 nights the lag is a near-constant 14.1 min (SD 1.8), on 2 it is 38 and 51 min, so subtracting it is the next test | Proven on 31 nights | `SleepStager` |
+| Sleep onset from band state | Take 14.1 min off the moment the strap raises SLEEP: 0.6 min median off instead of 14.2 (0.8 with the delay taken from the other half of the nights). 3 of 31 nights stay more than 5 min off, at most 37. One wearer; naps untested. `sleep_periods`, `fell_asleep_unix` | Proven on 31 nights | `SleepStager` |
 | Resting HR | 4.7 bpm low, r = 0.82; nearly all of it a constant offset (SD 1.4): 1.1 bpm after the shift | Failed at the 3 bpm bar; the offset is a lead | `PrimarySessionRestingHR` |
 | Wake time | 9.8 min median off, once sleep segments under 2 h apart count as one night; 4 of 31 nights miss by 31 to 57 min | Proven on 31 nights | `SleepStager`, `WakeMotionRefinement` |
 | SpO₂ from R18 byte 82 | Byte 82 is the strap's SpO₂ reading (measurement windows on 3 straps, FINDINGS §13). Against WHOOP: 0.72 % mean off, r = 0.81; of all R18 bytes it tracks WHOOP best (r = 0.94) | Proven on 31 nights | `Interpreter.swift`, `spo2_candidate_82`; PRs [#2825](https://github.com/ryanbr/noop/pull/2825), [#2826](https://github.com/ryanbr/noop/pull/2826) |

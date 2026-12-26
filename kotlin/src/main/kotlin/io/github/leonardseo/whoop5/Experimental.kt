@@ -54,7 +54,9 @@ object Whoop5Experimental {
     // ---- sleep periods -------------------------------------------------------------------------------
 
     data class SleepPeriod(val onsetUnix: Long, val offsetUnix: Long, val durationS: Int, val asleepS: Int,
-                           val records: Int, val hrMin: Int?, val hrMean: Double?)
+                           val records: Int, val hrMin: Int?, val hrMean: Double?,
+                           /** onsetUnix less the strap's delay in raising SLEEP; everything else starts at onsetUnix. */
+                           val fellAsleepUnix: Long = onsetUnix)
 
     private fun validHr(hr: Int?): Boolean = hr != null && hr in 25..230
 
@@ -63,10 +65,11 @@ object Whoop5Experimental {
      * is SLEEP; the flag is smoothed by a majority vote over a centred [smoothS] window (by time), smoothed
      * asleep seconds closer than [maxGapS] form one period, and periods shorter than [minDurationS] are
      * dropped. HR min/mean use records with a valid HR (25-230). Band state is the strap's motion/rest flag,
-     * not a sleep stage. Twin of `sleep_periods`.
+     * not a sleep stage. It rises about 14.1 min after WHOOP's sleep onset (FINDINGS §18); fellAsleepUnix takes
+     * [flagDelayS] off, but not before the first record or the end of the previous period. Twin of `sleep_periods`.
      */
     fun sleepPeriods(records: List<Pair<RecordHeader, R18>>, smoothS: Int = 300, maxGapS: Int = 600,
-                     minDurationS: Int = 1200): List<SleepPeriod> {
+                     minDurationS: Int = 1200, flagDelayS: Int = 846): List<SleepPeriod> {
         val seen = HashSet<Long>()
         val rows = records.sortedBy { it.first.unix }.filter { seen.add(it.first.unix) }
             .map { Triple(it.first.unix, it.second.bandState == "SLEEP", it.second.heartRate) }
@@ -88,11 +91,15 @@ object Whoop5Experimental {
             val t = rows[k].first
             if (spans.isNotEmpty() && t - spans.last()[1] <= maxGapS) spans.last()[1] = t else spans.add(longArrayOf(t, t))
         }
-        return spans.filter { it[1] - it[0] + 1 >= minDurationS }.map { (start, end) ->
+        var before = Long.MIN_VALUE
+        return spans.mapNotNull { (start, end) ->
+            val fellAsleep = rows.first { it.first >= start - flagDelayS && it.first > before }.first
+            before = end
+            if (end - start + 1 < minDurationS) return@mapNotNull null
             val inside = rows.filter { it.first in start..end }
             val hrs = inside.map { it.third }.filter { validHr(it) }
             SleepPeriod(start, end, (end - start + 1).toInt(), inside.count { it.second }, inside.size,
-                hrs.minOrNull(), if (hrs.isEmpty()) null else sumSeq(hrs.map { it.toDouble() }) / hrs.size)
+                hrs.minOrNull(), if (hrs.isEmpty()) null else sumSeq(hrs.map { it.toDouble() }) / hrs.size, fellAsleep)
         }
     }
 

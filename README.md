@@ -185,7 +185,7 @@ Thresholds fixed before the data ([`CRITERIA`](re/validate_own_strap.py)); 31 ni
 | HRV (RMSSD) | 1.69 ms, r = 0.91 | Proven |
 | Respiratory rate from R-R | 0.17 per min, r = 0.86 | Proven |
 | Skin temperature | 0.10 °C, r = 0.89 (29 nights) | Proven |
-| Sleep onset | 14.2 min median; a near-constant lag on 29 of 31 nights | Proven |
+| Sleep onset | 0.6 min median once the strap's 14.1 min delay is taken off; 3 of 31 nights more than 5 min off | Proven |
 | Wake time | 9.8 min median | Proven |
 | Resting HR | 4.7 bpm low, r = 0.82: almost all of it a constant offset | Failed at 3 bpm; the offset is a lead |
 
@@ -261,7 +261,7 @@ for notification in notifications:              # bytes from fd4b0003 / fd4b0004
 from whoop5.experimental import spo2_windows, rmssd_ms   # experimental, see FINDINGS §13
 nightly_spo2 = spo2_windows(r18_records)                 # [{"start_unix", "spo2_percent", ...}, ...]
 from whoop5.experimental import sleep_periods, respiratory_rate, skin_temp_baseline, hr_from_r26  # FINDINGS §15
-nights = sleep_periods(r18_records)                      # [{"onset_unix", "offset_unix", "hr_min", "hr_mean", ...}]
+nights = sleep_periods(r18_records)                      # [{"fell_asleep_unix", "onset_unix", "offset_unix", "hr_mean", ...}]
 ```
 
 **Swift** (the package manifest is at the repository root)
@@ -317,7 +317,7 @@ otherwise; the last column names the scope still to cover. Item numbers stay sta
 | H5 | R21 accelerometer scale, 4096 LSB/g | 1.003 g over 71,019 still seconds (§18) | Gyro scale (below) |
 | H9 | Re-reading trimmed history | An older `HISTORICAL_DATA_RESULT` during a transfer moves trim back; 4 short spans and spans of 9 and 20 days re-read completely at 120–133× realtime, trim restored, the official app syncs on; on 50.44.1.0 serving needs a second transfer ([§17](FINDINGS.md#17-re-reading-trimmed-history-an-older-acknowledgement-during-a-burst-moves-trim-back-own-strap), [guide](re/REREAD_HISTORY.md)) | Firmware other than 50.43.2.0 and 50.44.1.0, other straps |
 | D2 | SpO₂ from R18 byte 82 | Byte 82 is the strap's reading: 30 s windows every 20 min during sleep on 3 straps, and the firmware's console text (§13). Against WHOOP on 31 nights: 0.72 %, r = 0.81, and no other R18 byte tracks WHOOP better (§18) | More wearers |
-| D3 | Sleep onset and wake from R18 band state | Onset 14.2 min and wake 9.8 min median from WHOOP on 31 nights; the onset lag is a near-constant 14.1 min on 29 of them (§15, §18) | Sleep stages (below) |
+| D3 | Sleep onset and wake from R18 band state | Onset 0.6 min (less the flag's 14.1 min delay) and wake 9.8 min median from WHOOP on 31 nights (§15, §18) | Sleep stages (below) |
 | D4 | Heart rate from R26, asleep | 1.85 bpm from R18 on the 862 of 2,585 bursts `hr_from_r26` accepts, against 6.84 for a shuffled control (§16, §18) | Awake did not hold (below) |
 | D5 | Dense overnight HRV | R18 delivers 92 % of beats overnight with R-R in ms (§12); 1.69 ms from WHOOP, r = 0.91, on 31 nights (§18) | More wearers |
 | D6 | Respiratory rate from R-R sinus arrhythmia | 0.17 per min from WHOOP, r = 0.86, on 31 nights (§15, §18) | More wearers |

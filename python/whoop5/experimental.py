@@ -52,7 +52,7 @@ def _valid_hr(hr) -> bool:
 
 
 def sleep_periods(records: list[dict], smooth_s: int = 300, max_gap_s: int = 600,
-                  min_duration_s: int = 1200) -> list[dict]:
+                  min_duration_s: int = 1200, flag_delay_s: int = 846) -> list[dict]:
     """Sleep periods from the R18 band state (**experimental**).
 
     `records` are decoded R18 dicts. A second counts as asleep when band_state is SLEEP (WAKE, STILL and UP
@@ -62,6 +62,8 @@ def sleep_periods(records: list[dict], smooth_s: int = 300, max_gap_s: int = 600
     Each period reports onset/offset (unix s), duration_s (offset - onset + 1), asleep_s (raw SLEEP seconds
     inside), records, and heart rate minimum and mean over all records inside with a valid HR (25-230).
     The band state is the strap's motion/rest flag, not a sleep stage or a validated sleep/wake classifier.
+    The strap raises SLEEP about 14.1 min after WHOOP's sleep onset (FINDINGS §18). fell_asleep_unix is onset_unix less that
+    `flag_delay_s`, but not before the first record or the end of the previous period. All other values start at onset_unix.
     """
     seen, rows = set(), []
     for r in sorted((r for r in records if r.get("layout", 18) == 18), key=lambda r: r["unix_s"]):
@@ -87,13 +89,15 @@ def sleep_periods(records: list[dict], smooth_s: int = 300, max_gap_s: int = 600
             spans[-1][1] = t
         else:
             spans.append([t, t])
-    out = []
+    out, before = [], -math.inf
     for start, end in spans:
+        fell_asleep = next(t for t, _, _ in rows if t >= start - flag_delay_s and t > before)
+        before = end
         if end - start + 1 < min_duration_s:
             continue
         inside = [r for r in rows if start <= r[0] <= end]
         hrs = [hr for _, _, hr in inside if _valid_hr(hr)]
-        out.append({"onset_unix": start, "offset_unix": end, "duration_s": end - start + 1,
+        out.append({"onset_unix": start, "offset_unix": end, "fell_asleep_unix": fell_asleep, "duration_s": end - start + 1,
                     "asleep_s": sum(1 for _, s, _ in inside if s), "records": len(inside),
                     "hr_min": min(hrs) if hrs else None, "hr_mean": sum(hrs) / len(hrs) if hrs else None})
     return out

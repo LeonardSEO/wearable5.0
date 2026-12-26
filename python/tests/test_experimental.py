@@ -52,6 +52,13 @@ class SleepPeriods(unittest.TestCase):
                          (10300, 11999, 1700, 1640, 1700, 48))
         self.assertAlmostEqual(p["hr_mean"], 52.63802236609771, places=9)
 
+    def test_fell_asleep_is_before_the_flag(self):
+        def fell(**kw):
+            return [p["fell_asleep_unix"] for p in sleep_periods(night(), min_duration_s=1000, **kw)]
+        self.assertEqual(fell(flag_delay_s=100), [10200, 12800])
+        self.assertEqual(fell(flag_delay_s=1000), [10000, 12000])  # first record, end of the previous period
+        self.assertEqual(fell(), [10000, 12054])
+
     def test_empty(self):
         self.assertEqual(sleep_periods([]), [])
 
